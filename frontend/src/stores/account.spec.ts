@@ -175,6 +175,29 @@ describe("account settings", () => {
     expect(usePreferenceStore().sectorAssumed).toBe(false);
   });
 
+  it("keeps the sector chosen here when the account only has a guess, and saves it", async () => {
+    const preferences = usePreferenceStore();
+    const guess = { municipality: "blainville", sector: "north", sectorAssumed: true, languageCode: "en", reminderEnabled: false };
+    get.mockResolvedValue(guess);
+    signIn();
+    for (const chosen of ["south", "north"]) {
+      preferences.setSector(chosen);
+      await useAccountStore().pull();
+      expect([preferences.sector, preferences.sectorAssumed]).toEqual([chosen, false]);
+      expect(put).toHaveBeenLastCalledWith("/preferences", { ...guess, sector: chosen, sectorAssumed: false });
+    }
+  });
+
+  it("does not confirm the account's guess with the same sector from an old save", async () => {
+    localStorage.setItem("tri-rive-nord.preferences", JSON.stringify({ municipality: "blainville", sector: "south" }));
+    setActivePinia(createPinia());
+    get.mockResolvedValue({ ...blainvilleAccount, sectorAssumed: true });
+    signIn();
+    await useAccountStore().pull();
+    expect(usePreferenceStore().sectorAssumed).toBe(true);
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("shows the account's town after signing in", async () => {
     useMunicipalityStore().select("rosemere");
     const wrapper = mount(LoginView);

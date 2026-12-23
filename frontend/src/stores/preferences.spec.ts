@@ -55,6 +55,16 @@ describe("preference store", () => {
     expect(usePreferenceStore().sectorAssumed).toBe(false);
   });
 
+  it("treats an old save still on the starting sector, or without one, as a guess", () => {
+    // Changing only the language used to save the default sector with it.
+    for (const saved of [{ language: "en", municipality: "blainville", sector: "north" }, { language: "en" }, null]) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      setActivePinia(createPinia());
+      expect(usePreferenceStore().sector).toBe("north");
+      expect(usePreferenceStore().sectorAssumed).toBe(true);
+    }
+  });
+
   it("starts a brand-new browser on a guess", () => {
     expect(usePreferenceStore().sectorAssumed).toBe(true);
   });

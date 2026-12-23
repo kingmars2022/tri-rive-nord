@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useMunicipalityStore } from "./municipality";
 import { usePreferenceStore } from "./preferences";
-import type { Municipality } from "../api/municipalities";
+import { fetchMunicipalities, type Municipality } from "../api/municipalities";
+import { town } from "../testing";
+
+vi.mock("../api/municipalities", () => ({ fetchMunicipalities: vi.fn() }));
 
 const BLAINVILLE: Municipality = {
   slug: "blainville",
@@ -99,5 +102,27 @@ describe("municipality store", () => {
     store.loaded = true;
 
     expect(store.current?.slug).toBe("blainville");
+  });
+
+  it("recognises the first sector an older version guessed after a town switch", async () => {
+    vi.mocked(fetchMunicipalities).mockResolvedValue([
+      town("blainville", ["south", "north"]), town("rosemere", ["secteur-1", "secteur-2"])
+    ]);
+    for (const [municipality, sector, assumed] of [
+      ["rosemere", "secteur-1", true], ["rosemere", "secteur-2", false], ["blainville", "south", false]
+    ] as const) {
+      localStorage.setItem("tri-rive-nord.preferences", JSON.stringify({ municipality, sector }));
+      setActivePinia(createPinia());
+      await useMunicipalityStore().load();
+      expect([usePreferenceStore().sector, usePreferenceStore().sectorAssumed]).toEqual([sector, assumed]);
+    }
+
+    // Confirmed once, it is not asked again.
+    localStorage.setItem("tri-rive-nord.preferences", JSON.stringify({ municipality: "rosemere", sector: "secteur-1" }));
+    setActivePinia(createPinia());
+    usePreferenceStore().setSector("secteur-1");
+    setActivePinia(createPinia());
+    await useMunicipalityStore().load();
+    expect(usePreferenceStore().sectorAssumed).toBe(false);
   });
 });
