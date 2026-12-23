@@ -22,6 +22,9 @@ import java.util.List;
  *                     from an image — the same material arrives worded very
  *                     differently through the two, which is exactly what makes
  *                     these documents worth keeping in their own shapes
+ * @param municipality slug of the town whose guide was searched. A gap is a gap in
+ *                     one town's guide: "aquarium" missing in Rosemere says nothing
+ *                     about Blainville's. Null on events published before it was added
  * @param askedAbout   what the resident typed, or what the vision model named
  * @param searchedFor  what retrieval actually searched with, after stopwords
  *                     and synonyms; the difference between this and
@@ -34,6 +37,7 @@ import java.util.List;
 public record QueryEvent(
         String queryId,
         String source,
+        String municipality,
         LanguageCode language,
         String askedAbout,
         String searchedFor,

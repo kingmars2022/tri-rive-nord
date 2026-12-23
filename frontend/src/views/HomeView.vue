@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 import { useI18n } from "../useI18n";
 import { usePreferenceStore } from "../stores/preferences";
+import { useAccountStore } from "../stores/account";
 import { useMunicipalityStore } from "../stores/municipality";
 import { api } from "../api/client";
 import { useAuthStore } from "../stores/auth";
@@ -90,7 +92,12 @@ function toDateKey(date: Date) {
 const todayKey = toDateKey(new Date());
 const tomorrowKey = toDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
 
+let collectionsRequest = 0;
+
 async function loadCollections() {
+  // Only the newest request may write the page: a slow answer for the town
+  // just left must not appear under the name of the one just chosen.
+  const request = ++collectionsRequest;
   loading.value = true;
   error.value = "";
   events.value = [];
@@ -105,13 +112,15 @@ async function loadCollections() {
   }
 
   try {
-    events.value = await api.get<CollectionEvent[]>(
+    const found = await api.get<CollectionEvent[]>(
       `/collections/upcoming?sector=${preferences.sector}&days=30`
     );
+    if (request === collectionsRequest) events.value = found;
   } catch (err) {
+    if (request !== collectionsRequest) return;
     error.value = err instanceof Error ? err.message : "Failed to load collections";
   } finally {
-    loading.value = false;
+    if (request === collectionsRequest) loading.value = false;
   }
 }
 
@@ -123,10 +132,10 @@ onMounted(() => {
 // A resident who signs in mid-visit should not have to reload to see their
 // notices.
 watch(() => auth.token, loadNotifications);
-watch(() => preferences.sector, loadCollections);
 // Switching city changes every date and every bin below, so the page reloads
 // rather than leaving the previous city's schedule on screen under a new name.
-watch(() => preferences.municipality, loadCollections);
+// One watcher for both, because switching town changes the sector as well.
+watch(() => [preferences.municipality, preferences.sector], loadCollections);
 
 const city = computed(() => municipalities.current);
 
@@ -153,13 +162,17 @@ const binHours = computed(() => {
   if (!town || !nextEvent.value) {
     return null;
   }
+  const several = nextEvents.value.length > 1;
   if (isToday.value) {
-    return town.binsInBy ? t("home.bringBack").replace("{in}", clock(town.binsInBy)) : null;
+    return town.binsInBy ? t(several ? "home.bringBackAll" : "home.bringBack").replace("{in}", clock(town.binsInBy)) : null;
   }
   if (!town.binsOutFrom || !town.binsOutBy) {
     return null;
   }
-  return t(isTomorrow.value ? "home.putOutTonight" : "home.putOutEve")
+  const key: MessageKey = isTomorrow.value
+    ? several ? "home.putOutTonightAll" : "home.putOutTonight"
+    : several ? "home.putOutEveAll" : "home.putOutEve";
+  return t(key)
     .replace("{from}", clock(town.binsOutFrom))
     .replace("{by}", clock(town.binsOutBy));
 });
@@ -179,8 +192,19 @@ const sectorName = computed(() => {
   return language.value === "en" ? sector.nameEn : language.value === "zh" ? sector.nameZh : sector.nameFr;
 });
 
+function confirmSector() {
+  preferences.setSector(preferences.sector);
+  void useAccountStore().push();
+}
+
 const nextEvent = computed(() => events.value[0] ?? null);
-const upcomingEvents = computed(() => events.value.slice(1, 5));
+/** Every collection on the next date. Two bins on one day is ordinary, and naming one leaves the other inside. */
+const nextEvents = computed(() =>
+  events.value.filter((event) => event.collectionDate === nextEvent.value?.collectionDate)
+);
+const upcomingEvents = computed(() =>
+  events.value.filter((event) => event.collectionDate !== nextEvent.value?.collectionDate).slice(0, 4)
+);
 
 const isToday = computed(() => nextEvent.value?.collectionDate === todayKey);
 const isTomorrow = computed(() => nextEvent.value?.collectionDate === tomorrowKey);
@@ -252,14 +276,29 @@ function formatDateShort(dateKey: string) {
     <p v-else-if="error" class="auth-error">{{ error }}</p>
 
     <template v-else-if="nextEvent">
+      <p class="sector-line">
+        {{ t("home.sectorNote") }}: <strong>{{ sectorName }}</strong>
+        <template v-if="!preferences.sectorAssumed">
+          · <RouterLink to="/parametres">{{ t("home.changeSector") }}</RouterLink>
+        </template>
+      </p>
+      <!-- A guess has to look like one: these dates may be another street's. -->
+      <div v-if="preferences.sectorAssumed" class="sector-assumed" role="status">
+        <p>{{ t("home.sectorAssumed") }}</p>
+        <RouterLink to="/parametres">{{ t("home.chooseSector") }}</RouterLink>
+        <button type="button" class="link-button" @click="confirmSector">{{ t("home.confirmSector") }}</button>
+      </div>
+
       <div class="notice" :class="nextEvent.binColor">
         <p class="eyebrow">
           {{ isToday ? t("home.today") : isTomorrow ? t("home.tomorrow") : formatDate(nextEvent.collectionDate) }}
         </p>
-        <h1>{{ binLabel(nextEvent.binColor) }}</h1>
-        <p>{{ typeLabel(nextEvent.collectionType) }}</p>
+        <div v-for="event in nextEvents" :key="event.id" class="notice-bin" :class="event.binColor">
+          <h1>{{ binLabel(event.binColor) }}</h1>
+          <p>{{ typeLabel(event.collectionType) }}</p>
+          <p v-if="noteFor(event)">{{ noteFor(event) }}</p>
+        </div>
         <p v-if="binHours">{{ binHours }}</p>
-        <p v-if="noteFor(nextEvent)">{{ noteFor(nextEvent) }}</p>
       </div>
 
       <section class="panel" v-if="upcomingEvents.length">
@@ -281,6 +320,7 @@ function formatDateShort(dateKey: string) {
     <div v-else class="notice none">
       <p class="eyebrow">{{ t("home.sectorNote") }}: {{ sectorName }}</p>
       <h1>{{ t("home.noCollection") }}</h1>
+      <p><RouterLink to="/parametres">{{ t("home.changeSector") }}</RouterLink></p>
     </div>
   </section>
 </template>

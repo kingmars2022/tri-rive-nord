@@ -143,8 +143,66 @@ class ResidentQuestionsIntegrationTest {
             ask("rosemere", LanguageCode.zh, "猫砂", DestinationType.garbage),
             ask("rosemere", LanguageCode.zh, "纸箱", DestinationType.recycling),
             ask("rosemere", LanguageCode.zh, "旧沙发", DestinationType.bulky),
-            ask("rosemere", LanguageCode.zh, "电池放哪里", REFUSE)
+            ask("rosemere", LanguageCode.zh, "电池放哪里", REFUSE),
+            // Words the question lost to the stopword list and the keyword kept:
+            // these were refused, or answered with another card's bin.
+            ask("blainville", LanguageCode.fr, "Où va l'essuie-tout ?", DestinationType.organic),
+            // The same towel with a cleaning product on it is garbage, never brown.
+            ask("blainville", LanguageCode.fr, "essuie-tout souillé de produits de nettoyage", DestinationType.garbage),
+            ask("blainville", LanguageCode.fr, "essuie-tout avec du nettoyant", DestinationType.garbage),
+            ask("blainville", LanguageCode.fr, "essuie-tout avec des produits chimiques", DestinationType.garbage),
+            ask("sainte-therese", LanguageCode.fr, "essuie-tout avec un produit nettoyant", DestinationType.garbage),
+            ask("sainte-therese", LanguageCode.fr, "Où va un essuie-tout ?", DestinationType.organic),
+            ask("blainville", LanguageCode.en, "soup can", DestinationType.recycling),
+            ask("blainville", LanguageCode.en, "Can I recycle a tuna can?", DestinationType.recycling),
+            ask("sainte-therese", LanguageCode.en, "pop can", DestinationType.recycling),
+            ask("boisbriand", LanguageCode.en, "where does a tin can go", DestinationType.recycling),
+            ask("boisbriand", LanguageCode.en, "can", DestinationType.recycling),
+            ask("boisbriand", LanguageCode.en, "empty spray can", DestinationType.ecocentre),
+            ask("rosemere", LanguageCode.en, "Where does a food can go?", DestinationType.recycling)
     );
+
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /**
+     * Every listed phrase that has a function word in it, typed as the guide
+     * writes it, is answered with the bin of the entry that lists it. The general form of the cases
+     * above: the question loses its function words, so a keyword that keeps
+     * them is a card nobody reaches by that phrase.
+     */
+    @Test
+    void aListedPhraseWithAFunctionWordInItFindsItsBin() {
+        List<String> unreachable = new ArrayList<>();
+        List<String> checked = new ArrayList<>();
+        jdbc.query("""
+                select m.slug, m.id as town, w.language_code, w.word, i.destination_type
+                from (select item_id, language_code, keyword as word from sorting_item_keyword
+                      union select item_id, language_code, example from sorting_item_example) w
+                join sorting_item i on i.id = w.item_id
+                join municipality m on m.id = i.municipality_id
+                where m.slug in ('blainville', 'sainte-therese', 'boisbriand', 'rosemere')
+                order by 1, 3, 4
+                """, (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+            LanguageCode language = LanguageCode.valueOf(row.getString("language_code"));
+            String word = row.getString("word");
+            boolean hasFunctionWord = word.split("[^\\p{L}\\p{N}]+").length
+                    > retriever.searchTermsFor(word, language).split(" ").length;
+            if (!hasFunctionWord && !word.matches("(?i).*\\bcans?\\b.*")) {
+                return;
+            }
+            checked.add(word);
+            List<RetrievedItem> found = retriever.retrieve(word, language, row.getLong("town"));
+            String expected = row.getString("destination_type");
+            if (found.stream().noneMatch(f -> f.destinationType().name().equals(expected))) {
+                unreachable.add(row.getString("slug") + " [" + language + "] \""
+                        + word + "\" -> "
+                        + (found.isEmpty() ? "a refusal" : found.getFirst().name()));
+            }
+        });
+        assertThat(checked).as("phrases checked").hasSizeGreaterThan(30);
+        assertThat(unreachable).isEmpty();
+    }
 
     @Test
     void everyTownAnswersItsResidentsAsItsGuideDoes() {

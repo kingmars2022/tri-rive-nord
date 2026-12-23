@@ -44,16 +44,8 @@ public class AssistantService {
                     + "请查阅 %s 或联系市政府确认。"
     );
 
-    /** Shown when a city has no published source on file yet. */
-    private static final Map<LanguageCode, String> NO_SOURCE = Map.of(
-            LanguageCode.fr, "le site de la Ville",
-            LanguageCode.en, "the city's website",
-            LanguageCode.zh, "市政府网站"
-    );
-
     private static String refusalFor(GuideCity city, LanguageCode language) {
-        String where = city.website() == null ? NO_SOURCE.get(language) : city.website();
-        return NO_ANSWER_TEMPLATE.get(language).formatted(city.name(), where);
+        return NO_ANSWER_TEMPLATE.get(language).formatted(city.name(), city.whereToLook(language));
     }
 
     private final MunicipalityService municipalities;
@@ -96,7 +88,7 @@ public class AssistantService {
             // under-count exactly the questions residents ask most, which is
             // the opposite of what it is for.
             AssistantAnswer answer = cached.get();
-            queries.record("text-cached", question.language(), question.text(),
+            queries.record("text-cached", municipality.slug(), question.language(), question.text(),
                     retriever.searchTermsFor(question.text(), question.language()),
                     answer.grounded(),
                     answer.sources().isEmpty() ? 0d : answer.sources().get(0).score(),
@@ -109,7 +101,7 @@ public class AssistantService {
         // Recorded whichever way it goes, but the refusals are the point: a
         // question the guide cannot answer used to vanish, so nobody found out
         // that fourteen residents asked about aquariums last month.
-        queries.record("text", question.language(), question.text(),
+        queries.record("text", municipality.slug(), question.language(), question.text(),
                 retriever.searchTermsFor(question.text(), question.language()),
                 !context.isEmpty(),
                 context.isEmpty() ? 0d : context.get(0).score(),

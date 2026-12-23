@@ -23,7 +23,9 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -78,7 +80,7 @@ class ResidentQueryInsightsIntegrationTest {
         ask("aquarium", "fr");
 
         await().atMost(20, TimeUnit.SECONDS).untilAsserted(() -> {
-            List<GuideGap> gaps = store.unansweredTerms(30, 10);
+            List<GuideGap> gaps = store.unansweredTerms(CITY, 30, 10);
 
             assertThat(gaps).anySatisfy(gap -> {
                 assertThat(gap.term()).isEqualTo("aquarium");
@@ -101,7 +103,7 @@ class ResidentQueryInsightsIntegrationTest {
         await().atMost(20, TimeUnit.SECONDS).untilAsserted(() ->
                 assertThat(store.count()).isPositive());
 
-        assertThat(store.unansweredTerms(30, 10))
+        assertThat(store.unansweredTerms(CITY, 30, 10))
                 .noneSatisfy(gap -> assertThat(gap.term()).contains("cardboard"));
     }
 
@@ -111,7 +113,7 @@ class ResidentQueryInsightsIntegrationTest {
         ask("aquarium", "en");
 
         await().atMost(20, TimeUnit.SECONDS).untilAsserted(() -> {
-            Map<String, Object> summary = store.summary(30);
+            Map<String, Object> summary = store.summary(CITY, 30);
 
             assertThat(((Number) summary.get("questions")).longValue()).isEqualTo(2);
             assertThat(((Number) summary.get("answered")).longValue()).isEqualTo(1);
@@ -127,7 +129,7 @@ class ResidentQueryInsightsIntegrationTest {
         // The consumer is at-least-once like every other one here, so a
         // redelivered question must not inflate the report it feeds.
         var event = new com.tririvenord.insights.QueryEvent(
-                "fixed-id", "text", com.tririvenord.common.LanguageCode.en,
+                "fixed-id", "text", CITY, com.tririvenord.common.LanguageCode.en,
                 "aquarium", "aquarium", false, 0d, List.of(), java.time.Instant.now());
 
         store.record(event);
@@ -135,7 +137,7 @@ class ResidentQueryInsightsIntegrationTest {
         store.record(event);
 
         assertThat(store.count()).isEqualTo(1);
-        assertThat(store.unansweredTerms(30, 10))
+        assertThat(store.unansweredTerms(CITY, 30, 10))
                 .singleElement()
                 .satisfies(gap -> assertThat(gap.asks()).isEqualTo(1));
     }
@@ -155,11 +157,44 @@ class ResidentQueryInsightsIntegrationTest {
         assertThat(stored.keySet()).doesNotContain("ip", "remoteAddr", "userId", "email", "photoId");
     }
 
+    @Test
+    void aGapBelongsToTheTownWhoseGuideHasIt() throws Exception {
+        // Both reports mixed the four towns together, so an entry missing in
+        // Rosemere read as one missing in Blainville.
+        askIn("rosemere", "aquarium", "en");
+        ask("terrarium", "en");
+
+        await().atMost(20, TimeUnit.SECONDS).untilAsserted(() -> assertThat(store.count()).isEqualTo(2));
+
+        assertThat(store.unansweredTerms("rosemere", 30, 10)).extracting(GuideGap::term).containsExactly("aquarium");
+        assertThat(store.unansweredTerms(CITY, 30, 10)).extracting(GuideGap::term).containsExactly("terrarium");
+        assertThat(((Number) store.summary("rosemere", 30).get("questions")).longValue()).isEqualTo(1);
+
+        String token = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", IntegrationEnvironment.ADMIN_EMAIL,
+                                "password", IntegrationEnvironment.ADMIN_PASSWORD))))
+                .andReturn().getResponse().getContentAsString()).get("token").asText();
+        mockMvc.perform(get("/api/admin/insights/gaps").param("municipality", "rosemere")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].term").value("aquarium"));
+        // Asked for no town, it says so rather than answering for all of them.
+        mockMvc.perform(get("/api/admin/insights/gaps").header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+    }
+
     private void ask(String question, String language) throws Exception {
+        askIn(CITY, question, language);
+    }
+
+    private void askIn(String town, String question, String language) throws Exception {
         mockMvc.perform(post("/api/assistant/ask")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "municipality", CITY,
+                                "municipality", town,
                                 "question", question, "language", language))))
                 .andExpect(status().isOk());
     }

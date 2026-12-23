@@ -21,11 +21,19 @@ What it does, in ONE PostgreSQL transaction:
 If anything fails, nothing in PostgreSQL changes. MySQL is only read.
 Prints table names and row counts; never a row.
 
+The MySQL connection is encrypted and the server's certificate checked, or
+nothing is copied: the rows include account emails and password hashes.
+MYSQL_CA holds the provider's CA certificate (the PEM text; Aiven shows it as
+"CA certificate" beside the Service URI). Leave it out only if the server's
+certificate comes from a public authority.
+
+    MYSQL_CA="$(cat ca.pem)" \
     MYSQL_URI=mysql://user:pass@host:port/db?ssl-mode=REQUIRED \
     POSTGRES_URI=postgres://user:pass@host:port/db?sslmode=require \
     python3 tools/db-move/mysql_to_postgres.py
 """
 import os
+import ssl
 import sys
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -59,10 +67,23 @@ LAST_MYSQL_VERSION = 29
 
 def mysql_connect(uri):
     u = urlparse(uri)
-    ssl = None if parse_qs(u.query).get("ssl-mode", ["REQUIRED"])[0].upper() == "DISABLED" else {}
-    return pymysql.connect(host=u.hostname, port=u.port or 3306, user=unquote(u.username),
+    # Only a URI that asks for it in so many words goes unencrypted (a database
+    # on this machine). A context, never an empty dict: PyMySQL reads {} as
+    # "no TLS" and connects in the clear without a word.
+    plain = parse_qs(u.query).get("ssl-mode", ["REQUIRED"])[0].upper() == "DISABLED"
+    context = None if plain else ssl.create_default_context(cadata=os.environ.get("MYSQL_CA", "").strip() or None)
+    my = pymysql.connect(host=u.hostname, port=u.port or 3306, user=unquote(u.username),
                            password=unquote(u.password), database=u.path.lstrip("/"),
-                           charset="utf8mb4", ssl=ssl)
+                           charset="utf8mb4", ssl=context)
+    if not plain:
+        # PyMySQL also carries on in the clear when the server offers no TLS.
+        with my.cursor() as c:
+            c.execute("show session status like 'Ssl_cipher'")
+            row = c.fetchone()
+        if not row or not row[1]:
+            my.close()
+            sys.exit("the MySQL connection is not encrypted; refusing to copy")
+    return my
 
 
 def postgres_connect(uri):

@@ -3,7 +3,9 @@ package com.tririvenord.auth;
 import com.tririvenord.auth.dto.AuthResponse;
 import com.tririvenord.auth.dto.LoginRequest;
 import com.tririvenord.auth.dto.RegisterRequest;
+import com.tririvenord.common.LanguageCode;
 import com.tririvenord.common.Role;
+import com.tririvenord.common.Sector;
 import com.tririvenord.preference.UserPreferenceService;
 import com.tririvenord.security.JwtProperties;
 import com.tririvenord.security.JwtService;
@@ -53,14 +55,15 @@ class AuthServiceTest {
     }
 
     @Test
-    void registerCreatesUserWithDefaultPreferencesAndReturnsToken() {
+    void registerCreatesUserWithTheSettingsTheyHadChosenAndReturnsToken() {
         AppUser created = new AppUser(7L, "new@example.com", "hashed", Role.USER, Instant.now(), Instant.now());
         when(appUserMapper.findByEmail("new@example.com"))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(created));
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
 
-        AuthResponse response = authService.register(new RegisterRequest("new@example.com", "password123"));
+        AuthResponse response = authService.register(new RegisterRequest("new@example.com", "password123",
+                "rosemere", Sector.of("secteur-2"), LanguageCode.en, false));
 
         Optional<Claims> claims = jwtService.parseClaims(response.token());
         assertThat(claims).isPresent();
@@ -70,10 +73,9 @@ class AuthServiceTest {
         assertThat(response.userId()).isEqualTo(7L);
         assertThat(response.role()).isEqualTo(Role.USER);
         verify(appUserMapper).insert("new@example.com", "hashed", Role.USER);
-        // Through the service, which resolves the default city and a sector
-        // that city has; the mapper's old two-constant insert is what broke
-        // every registration once municipality_id became NOT NULL.
-        verify(userPreferences).insertDefaultFor(7L);
+        // Through the service, which checks the town and the sector. This used
+        // to pass nothing on, so every account started in Blainville.
+        verify(userPreferences).insertFor(7L, "rosemere", Sector.of("secteur-2"), LanguageCode.en, false);
     }
 
     @Test
@@ -81,7 +83,8 @@ class AuthServiceTest {
         AppUser existing = new AppUser(1L, "taken@example.com", "hash", Role.USER, Instant.now(), Instant.now());
         when(appUserMapper.findByEmail("taken@example.com")).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> authService.register(new RegisterRequest("taken@example.com", "password123")))
+        assertThatThrownBy(() -> authService.register(new RegisterRequest("taken@example.com", "password123",
+                null, null, null, null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("already exists");
     }

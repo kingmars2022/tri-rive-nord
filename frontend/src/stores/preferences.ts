@@ -16,6 +16,12 @@ type PreferenceState = {
   /** Slug of the city every page shows. */
   municipality: string;
   sector: Sector;
+  /**
+   * True while the sector is the application's guess, not the resident's
+   * answer. A guess puts the bins out on another street's day, so the home
+   * page has to be able to say so.
+   */
+  sectorAssumed: boolean;
   remindersEnabled: boolean;
 };
 
@@ -26,6 +32,7 @@ function loadPreferences(): PreferenceState {
     language: "fr",
     municipality: "blainville",
     sector: "north",
+    sectorAssumed: true,
     remindersEnabled: true
   };
 
@@ -60,8 +67,16 @@ export const usePreferenceStore = defineStore("preferences", {
       this.municipality = municipality;
       this.save();
     },
+    /** The resident's own choice. */
     setSector(sector: Sector) {
       this.sector = sector;
+      this.sectorAssumed = false;
+      this.save();
+    },
+    /** The application's guess, until the resident chooses. */
+    assumeSector(sector: Sector) {
+      this.sector = sector;
+      this.sectorAssumed = true;
       this.save();
     },
     setRemindersEnabled(enabled: boolean) {

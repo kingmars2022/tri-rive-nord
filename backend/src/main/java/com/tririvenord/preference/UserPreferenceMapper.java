@@ -21,9 +21,11 @@ public interface UserPreferenceMapper {
      * and every registration fails -- which is what it did, and what only the
      * integration tests caught: nothing mocked ever writes this row.
      */
-    void insertDefault(@Param("userId") Long userId,
-                       @Param("municipalityId") long municipalityId,
-                       @Param("sector") Sector sector);
+    void insert(@Param("userId") Long userId,
+                @Param("municipalityId") long municipalityId,
+                @Param("sector") Sector sector,
+                @Param("languageCode") LanguageCode languageCode,
+                @Param("reminderEnabled") boolean reminderEnabled);
 
     void update(
             @Param("userId") Long userId,

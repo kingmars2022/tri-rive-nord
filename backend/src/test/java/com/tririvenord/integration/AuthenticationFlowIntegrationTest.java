@@ -151,6 +151,66 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void anAccountStartsInTheTownTheResidentHadChosen() throws Exception {
+        String email = "rosemere-" + UUID.randomUUID() + "@example.com";
+        String token = objectMapper.readTree(mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", email, "password", "ResidentPass123",
+                                "municipality", "rosemere", "sector", "secteur-2",
+                                "languageCode", "en", "reminderEnabled", false))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("token").asText();
+
+        mockMvc.perform(get("/api/preferences").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.municipality").value("rosemere"))
+                .andExpect(jsonPath("$.sector").value("secteur-2"))
+                .andExpect(jsonPath("$.languageCode").value("en"))
+                .andExpect(jsonPath("$.reminderEnabled").value(false));
+    }
+
+    @Test
+    void aRegistrationWithAnotherTownsSectorLeavesNoAccountBehind() throws Exception {
+        String email = "half-" + UUID.randomUUID() + "@example.com";
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", email, "password", "ResidentPass123",
+                                "municipality", "rosemere", "sector", "south"))))
+                .andExpect(status().isNotFound());
+
+        // The same address can still sign up, so nothing was kept.
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", email, "password", "ResidentPass123"))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void preferencesNameTheTownTheirSectorBelongsTo() throws Exception {
+        String token = registerAndGetToken();
+
+        mockMvc.perform(put("/api/preferences")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "municipality", "rosemere",
+                                "sector", "secteur-2",
+                                "languageCode", "en",
+                                "reminderEnabled", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.municipality").value("rosemere"));
+
+        // The slug, which the client can act on; an internal id is what left
+        // it applying one town's sector to another.
+        mockMvc.perform(get("/api/preferences").header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.municipality").value("rosemere"))
+                .andExpect(jsonPath("$.sector").value("secteur-2"))
+                .andExpect(jsonPath("$.municipalityId").doesNotExist());
+    }
+
+    @Test
     void duplicateRegistrationIsRejectedWithConflict() throws Exception {
         String email = "dup-" + UUID.randomUUID() + "@example.com";
         Map<String, String> body = Map.of("email", email, "password", "ResidentPass123");

@@ -43,7 +43,14 @@ public class SortingSearch {
         List<SortingSearchIndex.Document> documents = entries.stream()
                 .map(e -> new SortingSearchIndex.Document(e.itemId(), e.name(), e.instruction()))
                 .toList();
-        List<SortingSearchIndex.Keyword> keywords = mapper.findKeywords(municipalityId, languageCode);
+        // Through the same normalizer as the question. A multi-word keyword
+        // counts only when the question has all of its words, and the question
+        // has already lost its function words: "essuie-tout" could never match
+        // while the keyword kept its "tout" and the question did not.
+        List<SortingSearchIndex.Keyword> keywords = mapper.findKeywords(municipalityId, languageCode).stream()
+                .map(k -> new SortingSearchIndex.Keyword(
+                        k.itemId(), QueryNormalizer.normalize(k.keyword(), languageCode)))
+                .toList();
 
         Map<Long, RetrievedItem> byId = entries.stream()
                 .collect(Collectors.toMap(RetrievedItem::itemId, Function.identity(), (a, b) -> a));

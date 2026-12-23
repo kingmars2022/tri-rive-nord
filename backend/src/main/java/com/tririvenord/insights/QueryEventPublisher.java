@@ -51,6 +51,7 @@ public class QueryEventPublisher {
 
     public void record(
             String source,
+            String municipality,
             LanguageCode language,
             String askedAbout,
             String searchedFor,
@@ -72,7 +73,7 @@ public class QueryEventPublisher {
         }
 
         QueryEvent event = new QueryEvent(
-                UUID.randomUUID().toString(), source, language,
+                UUID.randomUUID().toString(), source, municipality, language,
                 askedAbout, searchedFor, grounded, topScore, matchedNames,
                 Instant.now(clock));
 

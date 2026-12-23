@@ -187,7 +187,11 @@ the old site keeps working and every step can be retried.
    Settings → Secrets and variables → Actions → **New repository secret**:
    `POSTGRES_URI` = the new service's Service URI, and `MYSQL_URI` = the old
    MySQL service's Service URI (the `mysql://` one on its overview page).
-   Paste them there and nowhere else.
+   Paste them there and nowhere else. Add a third, `MYSQL_CA` = the **CA
+   certificate** shown on the same MySQL overview page, whole, with its
+   `BEGIN`/`END` lines: the copy is refused unless the connection is
+   encrypted and the server's certificate checks out against it. (The run
+   of 19 November predates that check.)
 3. **Point Render at PostgreSQL and deploy.** Change `DB_URL`, `DB_USERNAME`
    and `DB_PASSWORD` (step "3. The application" below), then **Manual Deploy
    → Deploy latest commit**. Flyway builds the schema and loads every city's
@@ -203,7 +207,7 @@ the old site keeps working and every step can be retried.
    account, say) is replaced. If it fails to connect to MySQL, check that
    the MySQL service is not powered off.
 5. **Check, then clean up.** Sign in with an existing account; check the
-   checks in "5. Check it". Then delete the two secrets. Leave the MySQL
+   checks in "5. Check it". Then delete the three secrets. Leave the MySQL
    service until Aiven removes it on 21 December, as a fallback.
 
 ## Steps

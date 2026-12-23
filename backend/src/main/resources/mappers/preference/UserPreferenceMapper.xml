@@ -8,9 +8,9 @@
         where user_id = #{userId}
     </select>
 
-    <insert id="insertDefault">
+    <insert id="insert">
         insert into user_preference (user_id, municipality_id, sector, language_code, reminder_enabled)
-        values (#{userId}, #{municipalityId}, #{sector}, 'fr', true)
+        values (#{userId}, #{municipalityId}, #{sector}, #{languageCode}, #{reminderEnabled})
     </insert>
 
     <update id="update">

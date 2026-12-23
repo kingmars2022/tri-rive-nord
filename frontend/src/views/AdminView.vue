@@ -71,6 +71,7 @@ const agentExecution = ref<AgentExecution | null>(null);
 const agentError = ref("");
 const agentPlanning = ref(false);
 const agentApplying = ref(false);
+let planRequest = 0;
 
 async function proposePlan() {
   const instruction = agentInstruction.value.trim();
@@ -78,14 +79,19 @@ async function proposePlan() {
     return;
   }
 
+  // A plan belongs to the town it was asked for. One that comes back after a
+  // switch is dropped: under another town's name it invites approving it.
+  const request = ++planRequest;
   agentPlanning.value = true;
   agentError.value = "";
   agentPlan.value = null;
   agentExecution.value = null;
 
   try {
-    agentPlan.value = await planWithAgent(instruction);
+    const plan = await planWithAgent(instruction);
+    if (request === planRequest) agentPlan.value = plan;
   } catch (error) {
+    if (request !== planRequest) return;
     // 503 means no API key is configured. That is not a failure to apologise
     // for - it is a setup step, and the forms below already do the job.
     agentError.value =
@@ -95,7 +101,7 @@ async function proposePlan() {
           ? error.message
           : t("agent.error");
   } finally {
-    agentPlanning.value = false;
+    if (request === planRequest) agentPlanning.value = false;
   }
 }
 
@@ -617,6 +623,9 @@ watch(
     cancelNoticeEdit();
     // A plan is executed against the city it was made for; leaving it on
     // screen under another city's name invites approving it by mistake.
+    planRequest++;
+    agentPlanning.value = false;
+    agentError.value = "";
     agentPlan.value = null;
     agentExecution.value = null;
     eventPage.value = 0;

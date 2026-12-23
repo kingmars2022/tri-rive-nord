@@ -56,6 +56,7 @@ public class QueryLogStore {
         Document document = new Document()
                 .append("_id", event.queryId())
                 .append("source", event.source())
+                .append("municipality", event.municipality())
                 .append("language", event.language().name())
                 .append("askedAbout", event.askedAbout())
                 .append("searchedFor", event.searchedFor())
@@ -76,16 +77,20 @@ public class QueryLogStore {
     }
 
     /**
-     * What residents asked that the guide could not answer.
+     * What residents asked that this town's guide could not answer.
+     *
+     * <p>Questions recorded before the town was stored belong to no town and
+     * are left out of every report; they expire with the retention period.
      *
      * <p>The output of this is a work list: each row is an entry somebody
      * should consider writing.
      */
-    public List<GuideGap> unansweredTerms(int days, int limit) {
+    public List<GuideGap> unansweredTerms(String municipality, int days, int limit) {
         Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
 
         Aggregation pipeline = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("grounded").is(false)
+                Aggregation.match(Criteria.where("municipality").is(municipality)
+                        .and("grounded").is(false)
                         .and("occurredAt").gte(java.util.Date.from(since))),
                 Aggregation.group("term")
                         .count().as("asks")
@@ -111,12 +116,13 @@ public class QueryLogStore {
         return gaps;
     }
 
-    /** Headline numbers for the admin console: volume, and how much of it failed. */
-    public Map<String, Object> summary(int days) {
+    /** One town's headline numbers for the admin console: volume, and how much of it failed. */
+    public Map<String, Object> summary(String municipality, int days) {
         Instant since = Instant.now().minus(days, ChronoUnit.DAYS);
 
         Aggregation pipeline = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("occurredAt").gte(java.util.Date.from(since))),
+                Aggregation.match(Criteria.where("municipality").is(municipality)
+                        .and("occurredAt").gte(java.util.Date.from(since))),
                 Aggregation.group("grounded").count().as("count"));
 
         long answered = 0;

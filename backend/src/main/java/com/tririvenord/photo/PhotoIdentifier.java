@@ -35,7 +35,7 @@ public class PhotoIdentifier {
     private static final Logger log = LoggerFactory.getLogger(PhotoIdentifier.class);
 
     private static final String SYSTEM = """
-            You identify objects in photographs taken by residents of Blainville,
+            You identify objects in photographs taken by residents of a town in
             Quebec, who want to know how to dispose of them.
 
             Name the object. That is your whole job.

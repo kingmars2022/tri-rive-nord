@@ -12,8 +12,10 @@ import {
 import { askAssistant, type AssistantAnswer } from "../api/assistant";
 import { askAboutPhoto, photosEnabled, type PhotoAnswer } from "../api/photo";
 import { ApiError } from "../api/client";
+import { usePreferenceStore } from "../stores/preferences";
 
 const { language, t } = useI18n();
+const preferences = usePreferenceStore();
 const query = ref("");
 
 /**
@@ -31,12 +33,24 @@ const photoEnabled = ref(false);
 
 onMounted(async () => {
   photosEnabled().then((enabled) => (photoEnabled.value = enabled));
-  try {
-    items.value = await fetchSortingGuide();
-  } catch {
-    guideError.value = t("sorting.loadFailed");
-  }
+  await loadGuide();
 });
+
+let guideRequest = 0;
+
+async function loadGuide() {
+  const request = ++guideRequest;
+  // Emptied first: until the new guide arrives, the cards on screen are the
+  // previous town's rules.
+  items.value = [];
+  guideError.value = "";
+  try {
+    const guide = await fetchSortingGuide();
+    if (request === guideRequest) items.value = guide;
+  } catch {
+    if (request === guideRequest) guideError.value = t("sorting.loadFailed");
+  }
+}
 
 const assistantQuestion = ref("");
 const assistantAnswer = ref<AssistantAnswer | null>(null);
@@ -44,11 +58,21 @@ const assistantError = ref("");
 const assistantPending = ref(false);
 let requestVersion = 0;
 
-watch(language, () => {
+/** Drops both answers, and any still on their way: they were for another language or another town. */
+function clearAnswers() {
   requestVersion++;
   assistantAnswer.value = null;
   assistantError.value = "";
   assistantPending.value = false;
+  photoAnswer.value = null;
+  photoError.value = "";
+  photoStage.value = "";
+}
+
+watch(language, clearAnswers, { flush: "sync" });
+watch(() => preferences.municipality, () => {
+  clearAnswers();
+  loadGuide();
 }, { flush: "sync" });
 
 const MAX_PHOTO_BYTES = 10_000_000;
@@ -57,11 +81,6 @@ const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const photoAnswer = ref<PhotoAnswer | null>(null);
 const photoError = ref("");
 const photoStage = ref<"" | "uploading" | "identifying">("");
-
-watch(language, () => {
-  photoAnswer.value = null;
-  photoError.value = "";
-});
 
 async function onPhotoChosen(event: Event) {
   const input = event.target as HTMLInputElement;

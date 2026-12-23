@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
  *       after 180 days with no scheduled job and no cleanup script — a question
  *       from two years ago says nothing about what the guide is missing today,
  *       and keeping it is a liability rather than an asset.</li>
- *   <li>A compound index on {@code grounded} and {@code occurredAt}, which is
+ *   <li>A compound index on {@code municipality}, {@code grounded} and {@code occurredAt}, which is
  *       exactly the shape of the gap-report query. Without it that aggregation
  *       is a collection scan that grows with traffic.</li>
  * </ul>
@@ -69,7 +69,8 @@ public class QueryLogIndexes {
                     new com.mongodb.client.model.IndexOptions()
                             .expireAfter(QueryLogStore.RETENTION.toSeconds(), TimeUnit.SECONDS));
 
-            collection.createIndex(new org.bson.Document("grounded", 1).append("occurredAt", -1));
+            collection.createIndex(new org.bson.Document("municipality", 1)
+                    .append("grounded", 1).append("occurredAt", -1));
         } catch (RuntimeException e) {
             // Analytics indexes are not worth failing a deployment over. The
             // reports still work without them, just slower.
