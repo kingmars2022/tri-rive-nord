@@ -14,6 +14,7 @@ import com.tririvenord.common.Sector;
 public record UserPreferenceResponse(
         String municipality,
         Sector sector,
+        boolean sectorAssumed,
         LanguageCode languageCode,
         boolean reminderEnabled
 ) {

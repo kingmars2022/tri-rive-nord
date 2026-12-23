@@ -42,7 +42,12 @@ function loadPreferences(): PreferenceState {
   }
 
   try {
-    return { ...fallback, ...JSON.parse(raw) };
+    const saved = JSON.parse(raw);
+    // Saved before the app could tell a guess from a choice: the sector was
+    // the resident's, and calling it a guess put a warning in front of every
+    // returning resident.
+    const sectorAssumed = typeof saved?.sectorAssumed === "boolean" ? saved.sectorAssumed : false;
+    return { ...fallback, ...saved, sectorAssumed };
   } catch {
     // Anything can end up in localStorage: a half-written value, a key reused
     // by something else, an extension. This runs while the first view is being

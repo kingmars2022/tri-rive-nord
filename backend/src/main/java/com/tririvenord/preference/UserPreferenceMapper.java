@@ -24,6 +24,7 @@ public interface UserPreferenceMapper {
     void insert(@Param("userId") Long userId,
                 @Param("municipalityId") long municipalityId,
                 @Param("sector") Sector sector,
+                @Param("sectorAssumed") boolean sectorAssumed,
                 @Param("languageCode") LanguageCode languageCode,
                 @Param("reminderEnabled") boolean reminderEnabled);
 
@@ -31,6 +32,7 @@ public interface UserPreferenceMapper {
             @Param("userId") Long userId,
             @Param("municipalityId") long municipalityId,
             @Param("sector") Sector sector,
+            @Param("sectorAssumed") boolean sectorAssumed,
             @Param("languageCode") LanguageCode languageCode,
             @Param("reminderEnabled") boolean reminderEnabled
     );

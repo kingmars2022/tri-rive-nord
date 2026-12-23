@@ -164,4 +164,42 @@ class CollectionCalendarTopUpTest {
 
         verify(events, never()).insertGenerated(any());
     }
+
+    /**
+     * A holiday rebuild on Tuesday, when Monday's holiday moved Monday's
+     * collection to Tuesday: the rebuild has deleted Tuesday's events, so the
+     * moved collection must be generated again although it was scheduled the
+     * day before. Nothing is written in the past.
+     */
+    @Test
+    void aRebuildRegeneratesYesterdaysCollectionThatAHolidayMovedToToday() {
+        CollectionScheduleRule mondays = new CollectionScheduleRule(1L, MUNI, Sector.ALL, CollectionType.organic,
+                BinColor.brown, LocalDate.parse("2026-10-26"), 1, LocalDate.parse("2026-11-01"),
+                "fr", "en", "zh", "https://blainville.ca", true);
+        when(rules.findActive()).thenReturn(List.of(mondays));
+        when(holidays.findActiveFrom(eq(MUNI), any())).thenReturn(List.of(new CollectionHoliday(
+                9L, MUNI, LocalDate.parse("2026-11-02"), "f", "e", "z", 1, Sector.ALL, null, true)));
+
+        topUpOn("2026-11-03", 14).topUp(LocalDate.parse("2026-11-02"));
+
+        ArgumentCaptor<List<CollectionEvent>> captor = ArgumentCaptor.forClass(List.class);
+        verify(events).insertGenerated(captor.capture());
+        assertThat(captor.getValue()).extracting(CollectionEvent::collectionDate).containsExactly(
+                LocalDate.parse("2026-11-03"), LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-16"));
+    }
+
+    @Test
+    void anOrdinaryTopUpStillStartsFromTodaysSchedule() {
+        CollectionScheduleRule mondays = new CollectionScheduleRule(1L, MUNI, Sector.ALL, CollectionType.organic,
+                BinColor.brown, LocalDate.parse("2026-10-26"), 1, LocalDate.parse("2026-11-01"),
+                "fr", "en", "zh", "https://blainville.ca", true);
+        when(rules.findActive()).thenReturn(List.of(mondays));
+
+        topUpOn("2026-11-03", 14).topUp();
+
+        ArgumentCaptor<List<CollectionEvent>> captor = ArgumentCaptor.forClass(List.class);
+        verify(events).insertGenerated(captor.capture());
+        assertThat(captor.getValue()).extracting(CollectionEvent::collectionDate).containsExactly(
+                LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-16"));
+    }
 }

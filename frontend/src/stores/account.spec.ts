@@ -57,7 +57,7 @@ describe("account settings", () => {
     await flushPromises();
 
     expect(put).toHaveBeenLastCalledWith("/preferences", {
-      municipality: "blainville", sector: "south", languageCode: "en", reminderEnabled: true
+      municipality: "blainville", sector: "south", sectorAssumed: false, languageCode: "en", reminderEnabled: true
     });
     expect(wrapper.text()).toContain("Preferences synced");
   });
@@ -106,7 +106,8 @@ describe("account settings", () => {
     municipalities.select("rosemere");
     await flushPromises();
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put.mock.calls[0]![1]).toMatchObject({ municipality: "rosemere", sector: "secteur-1" });
+    // Rosemère has two sectors, so the first is only a guess, and says so.
+    expect(put.mock.calls[0]![1]).toMatchObject({ municipality: "rosemere", sector: "secteur-1", sectorAssumed: true });
   });
 
   it("ends on the last town chosen, however slowly the saves answer", async () => {
@@ -146,8 +147,32 @@ describe("account settings", () => {
     await flushPromises();
 
     expect(post).toHaveBeenCalledWith("/auth/register", expect.objectContaining({
-      municipality: "rosemere", sector: "secteur-2", languageCode: "fr", reminderEnabled: true
+      municipality: "rosemere", sector: "secteur-2", sectorAssumed: false, languageCode: "fr", reminderEnabled: true
     }));
+  });
+
+  it("keeps a guessed sector a guess after it comes back from the account", async () => {
+    // Saved after switching town, then read back on another device: applied
+    // as a choice, the home page stopped warning that the dates might be
+    // another street's.
+    get.mockResolvedValue({ municipality: "rosemere", sector: "secteur-1", sectorAssumed: true,
+      languageCode: "fr", reminderEnabled: true });
+    signIn();
+    await useAccountStore().pull();
+
+    const preferences = usePreferenceStore();
+    expect([preferences.municipality, preferences.sector]).toEqual(["rosemere", "secteur-1"]);
+    expect(preferences.sectorAssumed).toBe(true);
+  });
+
+  it("treats the account's sector as chosen when it says so", async () => {
+    useMunicipalityStore().select("rosemere");
+    get.mockResolvedValue({ municipality: "rosemere", sector: "secteur-1", sectorAssumed: false,
+      languageCode: "fr", reminderEnabled: true });
+    signIn();
+    await useAccountStore().pull();
+
+    expect(usePreferenceStore().sectorAssumed).toBe(false);
   });
 
   it("shows the account's town after signing in", async () => {

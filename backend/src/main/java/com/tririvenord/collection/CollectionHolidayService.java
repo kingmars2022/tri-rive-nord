@@ -141,14 +141,18 @@ public class CollectionHolidayService {
 
         LocalDate today = LocalDate.now(clock);
         LocalDate start = cleanStart(date, beforeAndAfter);
+        // Events before today are not deleted. But the clean start can be
+        // before today - yesterday's collection moved to today - and then the
+        // regeneration still has to begin there, or deleting today's events
+        // drops that collection for good.
         LocalDate from = start.isBefore(today) ? today : start;
 
         // Scoped to the city whose holiday changed. Rewinding every city's
         // rules would regenerate three calendars nobody asked about, and the
         // generated_through marks are what make the top-up cheap.
         events.deleteGeneratedFrom(municipalityId, from);
-        rules.rewindGeneratedThrough(municipalityId, from.minusDays(1));
-        topUp.topUp();
+        rules.rewindGeneratedThrough(municipalityId, start.minusDays(1));
+        topUp.topUp(start);
 
         // topUp only clears the cache when it wrote something. A rebuild that
         // removes an occurrence and generates nothing in its place still

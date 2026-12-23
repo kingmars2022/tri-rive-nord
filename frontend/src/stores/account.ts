@@ -10,6 +10,8 @@ import { usePreferenceStore, type Sector } from "./preferences";
 export type AccountPreferences = {
   municipality: string;
   sector: Sector;
+  /** The sector is the app's guess, not the resident's answer. */
+  sectorAssumed: boolean;
   languageCode: Language;
   reminderEnabled: boolean;
 };
@@ -20,6 +22,7 @@ export function currentPreferences(): AccountPreferences {
   return {
     municipality: preferences.municipality,
     sector: preferences.sector,
+    sectorAssumed: preferences.sectorAssumed,
     languageCode: preferences.language,
     reminderEnabled: preferences.remindersEnabled
   };
@@ -78,12 +81,20 @@ export const useAccountStore = defineStore("account", () => {
     if (before !== changes) return;
 
     const preferences = usePreferenceStore();
-    const same = remote.municipality === preferences.municipality && remote.sector === preferences.sector;
+    // Missing from an older server: what it stored was a real choice.
+    const assumed = remote.sectorAssumed === true;
+    const same =
+      remote.municipality === preferences.municipality &&
+      remote.sector === preferences.sector &&
+      assumed === preferences.sectorAssumed;
     preferences.setLanguage(remote.languageCode);
     preferences.setRemindersEnabled(remote.reminderEnabled);
     if (!same) {
       preferences.setMunicipality(remote.municipality);
-      preferences.setSector(remote.sector);
+      // A guess stays a guess: applied as a choice, the home page's warning
+      // went away and nothing said the dates might be another street's.
+      if (assumed) preferences.assumeSector(remote.sector);
+      else preferences.setSector(remote.sector);
       const municipalities = useMunicipalityStore();
       if (municipalities.loaded) municipalities.ensureValidSector();
     }

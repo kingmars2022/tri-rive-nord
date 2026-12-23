@@ -126,7 +126,22 @@ public class CollectionCalendarTopUp {
      * @return how many occurrences were written
      */
     public int topUp() {
+        return topUp(LocalDate.now(clock));
+    }
+
+    /**
+     * Same, but also reconsidering occurrences <em>scheduled</em> from
+     * {@code earliestScheduled}, which may be before today.
+     *
+     * <p>For a holiday rebuild: yesterday's collection that a holiday moved to
+     * today was scheduled yesterday, so a top-up that only looks at
+     * occurrences scheduled from today never puts it back once the rebuild
+     * has deleted today's events. Only what lands today or later is written -
+     * the past is still never touched.
+     */
+    public int topUp(LocalDate earliestScheduled) {
         LocalDate today = LocalDate.now(clock);
+        LocalDate earliest = earliestScheduled.isAfter(today) ? today : earliestScheduled;
         LocalDate horizon = today.plusDays(horizonDays);
         int written = 0;
 
@@ -139,19 +154,22 @@ public class CollectionCalendarTopUp {
         for (CollectionScheduleRule rule : rules.findActive()) {
             HolidayShift shift = shiftsByCity.computeIfAbsent(
                     rule.municipalityId(),
-                    id -> HolidayShift.of(holidays.findActiveFrom(id, today.minusDays(1))));
+                    id -> HolidayShift.of(holidays.findActiveFrom(id, earliest.minusDays(1))));
 
             // Exclusive lower bound. Clamped to yesterday when the mark has
             // fallen behind, so a deployment that was down still generates
             // today's collection - the one a resident needs tonight - without
             // backfilling the weeks it missed.
             LocalDate mark = rule.generatedThrough();
-            LocalDate from = mark.isBefore(today) ? today.minusDays(1) : mark;
+            LocalDate from = mark.isBefore(earliest) ? earliest.minusDays(1) : mark;
 
             List<CollectionEvent> generated = new ArrayList<>();
             Set<LocalDate> taken = new LinkedHashSet<>();
             for (LocalDate date : rule.occurrencesAfter(from, horizon)) {
                 HolidayShift.Shifted shifted = shift.apply(date, rule.sector());
+                if (shifted.date().isBefore(today)) {
+                    continue; // scheduled in the window, but landed in the past
+                }
 
                 // A shift can push an occurrence past the horizon. It is kept:
                 // the horizon bounds how far ahead this job generates, not

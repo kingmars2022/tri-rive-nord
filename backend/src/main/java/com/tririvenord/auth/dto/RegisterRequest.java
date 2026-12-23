@@ -18,6 +18,7 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 100) String password,
         String municipality,
         Sector sector,
+        Boolean sectorAssumed,
         LanguageCode languageCode,
         Boolean reminderEnabled
 ) {
