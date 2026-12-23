@@ -35,7 +35,7 @@ public class UserPreferenceService {
      * names a place three of them do not have.
      */
     public void insertDefaultFor(Long userId) {
-        insertFor(userId, null, null, null, null);
+        insertFor(userId, null, null, null, null, null);
     }
 
     /**
@@ -43,7 +43,8 @@ public class UserPreferenceService {
      * chosen before signing up. Anything null falls back to the default; a
      * town or sector that does not exist is refused, as in {@link #update}.
      */
-    public void insertFor(Long userId, String townSlug, Sector sector, LanguageCode language, Boolean reminders) {
+    public void insertFor(Long userId, String townSlug, Sector sector, Boolean sectorAssumed,
+                          LanguageCode language, Boolean reminders) {
         Municipality city = townSlug == null || townSlug.isBlank()
                 ? municipalities.defaultMunicipality()
                 : municipalities.requireBySlug(townSlug);
@@ -52,8 +53,13 @@ public class UserPreferenceService {
         if (chosen != null) {
             municipalities.requireSector(city, chosen);
         }
+        // The default sector is a guess unless the town has only one to give.
+        boolean assumed = chosen == null
+                ? hasSeveralSpecificSectors(city)
+                : Boolean.TRUE.equals(sectorAssumed);
         mapper.insert(userId, city.id(),
                 chosen == null ? municipalities.defaultSectorOf(city) : chosen,
+                assumed,
                 language == null ? LanguageCode.fr : language,
                 reminders == null || reminders);
     }
@@ -61,7 +67,7 @@ public class UserPreferenceService {
     public UserPreferenceResponse describe(UserPreference preference) {
         return new UserPreferenceResponse(
                 municipalities.requireById(preference.municipalityId()).slug(),
-                preference.sector(), preference.languageCode(), preference.reminderEnabled());
+                preference.sector(), preference.sectorAssumed(), preference.languageCode(), preference.reminderEnabled());
     }
 
     public UserPreference update(Long userId, UserPreferenceRequest request) {
@@ -69,8 +75,14 @@ public class UserPreferenceService {
         // Rejected here rather than stored and failing later: a sector the
         // city does not have is not a preference, it is a 404.
         municipalities.requireSector(city, request.sector());
-        mapper.update(userId, city.id(), request.sector(),
+        mapper.update(userId, city.id(), request.sector(), Boolean.TRUE.equals(request.sectorAssumed()),
                 request.languageCode(), request.reminderEnabled());
         return mapper.findByUserId(userId).orElseThrow();
+    }
+
+    private boolean hasSeveralSpecificSectors(Municipality city) {
+        return municipalities.sectorsOf(city).stream()
+                .filter(s -> !Sector.ALL.code().equals(s.code()))
+                .count() > 1;
     }
 }

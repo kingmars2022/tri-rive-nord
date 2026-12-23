@@ -61,7 +61,7 @@ public class AuthService {
         // Through the service, so a new account gets the city the resident had
         // chosen, or else the default one, and a sector that city has.
         userPreferences.insertFor(created.id(), request.municipality(), request.sector(),
-                request.languageCode(), request.reminderEnabled());
+                request.sectorAssumed(), request.languageCode(), request.reminderEnabled());
 
         String token = jwtService.generateToken(created.id(), created.email(), created.role());
         return new AuthResponse(token, created.id(), created.email(), created.role());

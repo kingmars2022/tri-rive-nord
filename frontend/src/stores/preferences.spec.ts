@@ -49,6 +49,22 @@ describe("preference store", () => {
     expect(preferences.remindersEnabled).toBe(true);
   });
 
+  it("treats a sector saved before guesses were marked as the resident's choice", () => {
+    // Every returning resident would otherwise be told their sector is a guess.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ language: "fr", municipality: "blainville", sector: "south" }));
+    expect(usePreferenceStore().sectorAssumed).toBe(false);
+  });
+
+  it("starts a brand-new browser on a guess", () => {
+    expect(usePreferenceStore().sectorAssumed).toBe(true);
+  });
+
+  it("remembers a guess across reloads", () => {
+    usePreferenceStore().assumeSector("north");
+    setActivePinia(createPinia());
+    expect(usePreferenceStore().sectorAssumed).toBe(true);
+  });
+
   it("falls back to the defaults when the stored value is not readable", () => {
     // Anything can end up in localStorage: a half-written value, a key reused
     // by something else, a browser extension. The auth store already guards

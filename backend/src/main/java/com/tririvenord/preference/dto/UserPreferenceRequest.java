@@ -12,6 +12,9 @@ public record UserPreferenceRequest(
         // every city that has one.
         @NotBlank String municipality,
         @NotNull Sector sector,
+        // True when the sector is only the app's guess. Optional, so an
+        // older page that does not send it saves a real choice, as before.
+        Boolean sectorAssumed,
         @NotNull LanguageCode languageCode,
         boolean reminderEnabled
 ) {

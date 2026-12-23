@@ -63,7 +63,7 @@ class AuthServiceTest {
         when(passwordEncoder.encode("password123")).thenReturn("hashed");
 
         AuthResponse response = authService.register(new RegisterRequest("new@example.com", "password123",
-                "rosemere", Sector.of("secteur-2"), LanguageCode.en, false));
+                "rosemere", Sector.of("secteur-2"), true, LanguageCode.en, false));
 
         Optional<Claims> claims = jwtService.parseClaims(response.token());
         assertThat(claims).isPresent();
@@ -75,7 +75,7 @@ class AuthServiceTest {
         verify(appUserMapper).insert("new@example.com", "hashed", Role.USER);
         // Through the service, which checks the town and the sector. This used
         // to pass nothing on, so every account started in Blainville.
-        verify(userPreferences).insertFor(7L, "rosemere", Sector.of("secteur-2"), LanguageCode.en, false);
+        verify(userPreferences).insertFor(7L, "rosemere", Sector.of("secteur-2"), true, LanguageCode.en, false);
     }
 
     @Test
@@ -84,7 +84,7 @@ class AuthServiceTest {
         when(appUserMapper.findByEmail("taken@example.com")).thenReturn(Optional.of(existing));
 
         assertThatThrownBy(() -> authService.register(new RegisterRequest("taken@example.com", "password123",
-                null, null, null, null)))
+                null, null, null, null, null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("already exists");
     }
