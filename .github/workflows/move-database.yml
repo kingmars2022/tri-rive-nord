@@ -5,7 +5,8 @@ name: Move data from MySQL to PostgreSQL
 # docs/deployment.md, "Moving to PostgreSQL", for the order of steps.
 #
 # Both connection strings come from repository secrets (MYSQL_URI,
-# POSTGRES_URI), so no password is typed anywhere else. The script prints
+# POSTGRES_URI), so no password is typed anywhere else. MYSQL_CA is the MySQL
+# provider's CA certificate, which the script checks the server against. It prints
 # table names and row counts only, never a row: this log may be public.
 
 on:
@@ -35,5 +36,6 @@ jobs:
       - name: Copy MySQL into PostgreSQL
         env:
           MYSQL_URI: ${{ secrets.MYSQL_URI }}
+          MYSQL_CA: ${{ secrets.MYSQL_CA }}
           POSTGRES_URI: ${{ secrets.POSTGRES_URI }}
         run: python3 tools/db-move/mysql_to_postgres.py

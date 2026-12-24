@@ -3,11 +3,17 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useI18n } from "../useI18n";
 import { useAuthStore, type AuthResponse } from "../stores/auth";
+import { currentPreferences, useAccountStore } from "../stores/account";
+import { useMunicipalityStore } from "../stores/municipality";
+import { usePreferenceStore } from "../stores/preferences";
 import { api, ApiError } from "../api/client";
 
 const { t } = useI18n();
 const auth = useAuthStore();
 const router = useRouter();
+const account = useAccountStore();
+const municipalities = useMunicipalityStore();
+const preferences = usePreferenceStore();
 
 const mode = ref<"login" | "register">("login");
 const email = ref("");
@@ -20,9 +26,21 @@ async function onSubmit() {
   submitting.value = true;
 
   try {
-    const path = mode.value === "login" ? "/auth/login" : "/auth/register";
-    const response = await api.post<AuthResponse>(path, { email: email.value, password: password.value });
-    auth.setSession(response);
+    const credentials = { email: email.value, password: password.value };
+    if (mode.value === "login") {
+      auth.setSession(await api.post<AuthResponse>("/auth/login", credentials));
+      account.reset();
+      // The account decides from here on, so the town in the header is the
+      // one whose notices this resident receives.
+      await account.pull();
+    } else {
+      // The town already chosen in the header becomes the account's.
+      const known = municipalities.current !== null && preferences.sector !== "";
+      auth.setSession(
+        await api.post<AuthResponse>("/auth/register", known ? { ...credentials, ...currentPreferences() } : credentials)
+      );
+      account.reset();
+    }
     router.push("/");
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "Unexpected error";

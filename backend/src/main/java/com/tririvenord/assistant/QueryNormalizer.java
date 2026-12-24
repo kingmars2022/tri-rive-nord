@@ -4,10 +4,12 @@ import com.tririvenord.common.LanguageCode;
 
 import java.text.Normalizer;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -78,6 +80,33 @@ final class QueryNormalizer {
             "from", "into", "about", "you", "your", "our", "their", "there", "here",
             "some", "any", "have", "has", "had", "been", "they", "them", "then");
 
+    /**
+     * "Can" is a container as often as it is a verb, and this is a guide to
+     * containers. Stripping it always turned "soup can" into "soup", which no
+     * guide lists; keeping it always would make "Can I recycle a chip bag?" a
+     * question about cans. {@link #isContainer} tells the two apart from the
+     * words around it.
+     */
+    private static final String CAN = "can";
+
+    /** After "can", these begin the verb's subject: "can I", "can the lids". */
+    private static final Set<String> SUBJECT_STARTS = Set.of(
+            "i", "you", "we", "they", "he", "she", "it", "my", "your", "our", "their",
+            "the", "a", "an", "this", "that", "these", "those", "some", "any");
+
+    /** Before "can", these make it the thing: "a can", "the can", "my can". */
+    private static final Set<String> DETERMINERS = Set.of(
+            "a", "an", "the", "my", "your", "our", "their", "this", "that", "some", "any");
+
+    private static final Set<String> PRONOUNS = Set.of("i", "you", "we", "they", "he", "she", "it");
+
+    /** A question that already has one of these does not need "can" as its verb. */
+    private static final Set<String> AUXILIARIES = Set.of(
+            "do", "does", "did", "should", "would", "will", "could", "shall", "is", "are", "was", "were");
+
+    /** Verbs "can" leads to: "which bin can batteries go in". */
+    private static final Set<String> BARE_VERBS = Set.of("go", "be", "have");
+
     private QueryNormalizer() {
     }
 
@@ -97,10 +126,48 @@ final class QueryNormalizer {
             return question.trim();
         }
 
-        return Arrays.stream(NOT_WORD.split(question.trim()))
+        List<String> tokens = Arrays.stream(NOT_WORD.split(question.trim()))
                 .filter(token -> !token.isEmpty())
-                .filter(token -> !stopwords.contains(fold(token)))
+                .toList();
+        List<String> folded = tokens.stream().map(QueryNormalizer::fold).toList();
+        return IntStream.range(0, tokens.size())
+                .filter(i -> !stopwords.contains(folded.get(i))
+                        || (language == LanguageCode.en && isContainer(folded, i)))
+                .mapToObj(tokens::get)
                 .collect(Collectors.joining(" "));
+    }
+
+    /** Whether the word at {@code i} is "can" the container rather than "can" the verb. */
+    private static boolean isContainer(List<String> words, int i) {
+        if (!CAN.equals(words.get(i))) {
+            return false;
+        }
+        String before = i == 0 ? null : words.get(i - 1);
+        String after = i == words.size() - 1 ? null : words.get(i + 1);
+
+        if (after == null) {
+            return before == null || !PRONOUNS.contains(before);
+        }
+        if (after.equals("of")) {
+            return true;
+        }
+        if (SUBJECT_STARTS.contains(after)) {
+            return false;
+        }
+        if (before == null) {
+            return false;
+        }
+        if (DETERMINERS.contains(before)) {
+            return true;
+        }
+        if (ENGLISH.contains(before) || ENGLISH_SHORT.contains(before)) {
+            return false;
+        }
+        // Between two ordinary words. It is the verb if the question has a verb
+        // for it to lead to and no other auxiliary: "which bin can batteries go
+        // in", but not "where does a food can go".
+        return words.subList(0, i).stream().anyMatch(AUXILIARIES::contains)
+                || words.subList(i + 1, words.size()).stream().noneMatch(BARE_VERBS::contains);
     }
 
     private static Set<String> union(Set<String> a, Set<String> b) {

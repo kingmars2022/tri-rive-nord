@@ -199,12 +199,12 @@ delivered twice, the second fan-out inserts nothing.
 ### Question Gap Report
 
 Every question a resident asks - typed or from a photo - is logged
-anonymously through the same Kafka topic into MongoDB: the language, the
+anonymously through the same Kafka topic into MongoDB: the town, the language, the
 search terms, and whether the guide had an answer. No IP, no account, no
 question text tied to a person.
 
-`GET /api/admin/insights/gaps` then answers the question an administrator
-actually has: *which things are residents asking about that the guide cannot answer
+`GET /api/admin/insights/gaps?municipality=<town>` then answers the question an administrator
+actually has: *which things are residents asking about that this town's guide cannot answer
 yet?* That is an aggregation over the terms that produced a refusal, and it
 turns "we should expand the sorting guide" into a ranked list of what to add
 first. Answers served from the cache are counted too - they are the questions
@@ -253,7 +253,7 @@ The user preference model stores:
 - Reminder preference.
 - Reminder time.
 
-Preferences are always kept in a Pinia store backed by `localStorage`. When a user is signed in, `GET/PUT /api/preferences` synchronizes the same preferences with the `user_preference` table, so they follow the account across devices. See the Settings screenshot under "Sector-Based Schedule" above.
+Preferences are always kept in a Pinia store backed by `localStorage`. When a user is signed in, `GET/PUT /api/preferences` synchronizes the same preferences with the `user_preference` table, so they follow the account across devices. The town is part of them and is saved as soon as it is switched in the header, because city notices go by the account's town; a new account starts in the town already chosen. A save that fails is said on screen, with a way to retry. See the Settings screenshot under "Sector-Based Schedule" above.
 
 ### User Roles
 
@@ -1002,7 +1002,7 @@ Completed:
 - Docker Compose setup for PostgreSQL, Redis, and backend.
 - Backend Dockerfile.
 - Environment-variable-based configuration (database, JWT secret, seeded admin credentials).
-- 366 tests: 145 that need nothing but the JVM, 166 that run against real infrastructure, and 55 in the browser runtime. `mvn test` runs the first 145; `mvn test -Pintegration-test` runs 311, which is those 145 plus the 166, not 311 more.
+- 392 tests: 143 that need nothing but the JVM, 180 that run against real infrastructure, and 69 in the browser runtime. `mvn test` runs the first 143; `mvn test -Pintegration-test` runs 323, which is those 143 plus the 180, not 323 more.
 - Successful backend Maven build.
 - Successful frontend Vite production build (including `vue-tsc` type-checking).
 - `docker compose --env-file .env.example config` validates the Compose file.

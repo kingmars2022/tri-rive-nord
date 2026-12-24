@@ -43,8 +43,12 @@ public interface CollectionEventMapper {
     void insert(Map<String, Object> params);
 
     /** Bulk insert for generated occurrences; see CollectionCalendarTopUp. */
-    void insertGenerated(@Param("events") List<CollectionEvent> events);
+    void insertGenerated(@Param("events") List<GeneratedCollection> events);
 
+    /** Rule occurrences due from {@code from} onward that an administrator has edited. */
+    List<RuleOccurrence> findHandEditedOccurrences(@Param("from") LocalDate from);
+
+    /** Also makes the row the administrator's: a calendar rebuild no longer replaces it. */
     void update(
             @Param("id") Long id,
             @Param("collectionDate") LocalDate collectionDate,

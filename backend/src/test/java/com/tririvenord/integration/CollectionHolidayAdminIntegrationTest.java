@@ -160,6 +160,51 @@ class CollectionHolidayAdminIntegrationTest {
         assertThat(collectionExistsOn(closed)).as("the ordinary day is restored").isTrue();
     }
 
+    /**
+     * Christmas on a Friday is collected on the Thursday in three of the
+     * towns: the moved collection sits before the holiday. Rebuilding from the
+     * holiday's own date left it there and generated a second one.
+     */
+    @Test
+    void changingOrDeletingAHolidayThatMovesEarlierLeavesNoSecondCollection() throws Exception {
+        LocalDate closed = anAlreadyGeneratedOrganicsDate();
+        String token = adminToken();
+        long id = objectMapper.readTree(mockMvc.perform(post("/api/admin/collection-holidays")
+                        .param("municipality", CITY)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request(closed, -1))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        assertThat(organicsAround(closed)).containsExactly(closed.minusDays(1));
+
+        mockMvc.perform(put("/api/admin/collection-holidays/" + id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request(closed, 1))))
+                .andExpect(status().isOk());
+        assertThat(organicsAround(closed)).containsExactly(closed.plusDays(1));
+
+        mockMvc.perform(put("/api/admin/collection-holidays/" + id)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request(closed, -1))))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete("/api/admin/collection-holidays/" + id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+        assertThat(organicsAround(closed)).containsExactly(closed);
+    }
+
+    /** Blainville's organics within three days of a date: one, for a weekly collection. */
+    private List<LocalDate> organicsAround(LocalDate date) {
+        return jdbc.queryForList(
+                "select collection_date from collection_event "
+                        + "where municipality_id = (select id from municipality where slug = ?) "
+                        + "and collection_type = 'organic' and collection_date between ? and ? order by 1",
+                LocalDate.class, CITY, date.minusDays(3), date.plusDays(3));
+    }
+
     @Test
     void movingAHolidayFreesTheDayItNoLongerCloses() throws Exception {
         LocalDate closed = anAlreadyGeneratedOrganicsDate();

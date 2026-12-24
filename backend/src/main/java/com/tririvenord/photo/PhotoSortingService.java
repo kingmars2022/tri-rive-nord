@@ -8,8 +8,9 @@ import com.tririvenord.assistant.SortingGuideRetriever;
 import com.tririvenord.assistant.dto.AssistantSource;
 import com.tririvenord.common.LanguageCode;
 import com.tririvenord.insights.QueryEventPublisher;
-import com.tririvenord.photo.dto.PhotoAnswer;
+import com.tririvenord.municipality.Municipality;
 import com.tririvenord.municipality.MunicipalityService;
+import com.tririvenord.photo.dto.PhotoAnswer;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -32,8 +33,8 @@ import java.util.Optional;
  * </pre>
  *
  * <p>A vision model asked "which bin?" would answer from whatever it absorbed
- * about recycling in general, and Blainville's rules are not general — soiled
- * cardboard goes in the brown bin here and the black bin in plenty of other
+ * about recycling in general, and a town's rules are not general — soiled
+ * cardboard goes in the brown bin in Blainville and the black bin in plenty of other
  * municipalities. Splitting identification from lookup means the photo path
  * inherits the text assistant's guarantees for free, including the refusal:
  * an object the guide does not cover produces "I don't know", not a guess.
@@ -50,10 +51,10 @@ public class PhotoSortingService {
 
     private static final Map<LanguageCode, String> NOT_IN_GUIDE = Map.of(
             LanguageCode.fr, "J'ai reconnu « %s », mais cette matière n'est pas dans le guide de tri "
-                    + "de Blainville. Consultez blainville.ca pour en avoir le cœur net.",
-            LanguageCode.en, "I recognised \"%s\", but that material is not in the Blainville sorting "
-                    + "guide. Check blainville.ca to be sure.",
-            LanguageCode.zh, "识别为「%s」，但 Blainville 分类指南里没有收录这种物品。请查阅 blainville.ca 确认。"
+                    + "de %s. Consultez %s pour en avoir le cœur net.",
+            LanguageCode.en, "I recognised \"%s\", but that material is not in the %s sorting "
+                    + "guide. Check %s to be sure.",
+            LanguageCode.zh, "识别为「%s」，但 %s 分类指南里没有收录这种物品。请查阅%s确认。"
     );
 
     private final PhotoStorage storage;
@@ -114,12 +115,14 @@ public class PhotoSortingService {
         }
 
         MaterialIdentification material = identified.get();
+        Municipality town = municipalities.requireById(municipalityId);
+        GuideCity city = GuideCity.of(town);
         List<RetrievedItem> context = retriever.retrieve(material.searchQuery(), language, municipalityId);
 
         // Same stream as a typed question, tagged "photo". The same material
         // arrives worded very differently through the two paths, which is
         // exactly what makes the comparison worth having.
-        queries.record("photo", language, material.material(), material.searchQuery(),
+        queries.record("photo", town.slug(), language, material.material(), material.searchQuery(),
                 !context.isEmpty(),
                 context.isEmpty() ? 0d : context.get(0).score(),
                 context.stream().map(RetrievedItem::name).toList());
@@ -131,13 +134,13 @@ public class PhotoSortingService {
             // retaking the photo and phoning the city.
             return Optional.of(new PhotoAnswer(
                     material.material(), false,
-                    NOT_IN_GUIDE.get(language).formatted(material.material()),
+                    NOT_IN_GUIDE.get(language).formatted(
+                            material.material(), city.name(), city.whereToLook(language)),
                     "vision", List.of()));
         }
 
         String answer = composer.composeWithMetadata(
-                new AssistantQuestion(material.searchQuery(), language,
-                        GuideCity.of(municipalities.requireById(municipalityId))), context).text();
+                new AssistantQuestion(material.searchQuery(), language, city), context).text();
 
         return Optional.of(new PhotoAnswer(
                 material.material(),

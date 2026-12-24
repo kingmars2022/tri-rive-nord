@@ -1,6 +1,7 @@
 package com.tririvenord.preference;
 
 import com.tririvenord.preference.dto.UserPreferenceRequest;
+import com.tririvenord.preference.dto.UserPreferenceResponse;
 import com.tririvenord.security.AppUserPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,15 +21,15 @@ public class UserPreferenceController {
     }
 
     @GetMapping
-    public UserPreference get(@AuthenticationPrincipal AppUserPrincipal principal) {
-        return service.getForUser(principal.id());
+    public UserPreferenceResponse get(@AuthenticationPrincipal AppUserPrincipal principal) {
+        return service.describe(service.getForUser(principal.id()));
     }
 
     @PutMapping
-    public UserPreference update(
+    public UserPreferenceResponse update(
             @AuthenticationPrincipal AppUserPrincipal principal,
             @Valid @RequestBody UserPreferenceRequest request
     ) {
-        return service.update(principal.id(), request);
+        return service.describe(service.update(principal.id(), request));
     }
 }

@@ -3,6 +3,8 @@ package com.tririvenord.assistant;
 import com.tririvenord.common.LanguageCode;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class QueryNormalizerTest {
@@ -41,6 +43,21 @@ class QueryNormalizerTest {
     void stripsEnglishFunctionWords() {
         assertThat(QueryNormalizer.normalize("Where does the cardboard go?", LanguageCode.en))
                 .isEqualTo("cardboard");
+    }
+
+    @Test
+    void canTheVerbGoesAndCanTheContainerStays() {
+        for (String verb : List.of("Can I recycle a chip bag?", "Where can I put batteries?",
+                "Can the lids go in the blue bin?", "which bin can batteries go in", "what can people compost",
+                "I can recycle glass", "Can batteries go in the black bin?")) {
+            assertThat(QueryNormalizer.normalize(verb, LanguageCode.en).split(" ")).as(verb)
+                    .doesNotContain("can", "Can");
+        }
+        for (String thing : List.of("soup can", "Where does a food can go?", "can of paint", "aerosol can of hairspray",
+                "the can is empty", "Where can I put an old paint can?", "Should a tin can be rinsed?",
+                "tin can recycling", "can")) {
+            assertThat(QueryNormalizer.normalize(thing, LanguageCode.en).split(" ")).as(thing).contains("can");
+        }
     }
 
     @Test

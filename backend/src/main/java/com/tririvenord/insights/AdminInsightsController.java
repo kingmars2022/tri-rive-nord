@@ -1,5 +1,6 @@
 package com.tririvenord.insights;
 
+import com.tririvenord.municipality.MunicipalityService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,25 +20,32 @@ import java.util.Map;
 @RequestMapping("/api/admin/insights")
 public class AdminInsightsController {
     private final QueryLogStore store;
+    private final MunicipalityService municipalities;
 
-    public AdminInsightsController(QueryLogStore store) {
+    public AdminInsightsController(QueryLogStore store, MunicipalityService municipalities) {
         this.store = store;
+        this.municipalities = municipalities;
     }
 
     /**
-     * The materials residents asked about and the guide could not answer,
+     * The materials residents asked about and this town's guide could not answer,
      * ranked by how many people asked.
      */
     @GetMapping("/gaps")
     public List<GuideGap> gaps(
+            @RequestParam String municipality,
             @RequestParam(defaultValue = "30") int days,
             @RequestParam(defaultValue = "20") int limit
     ) {
-        return store.unansweredTerms(Math.clamp(days, 1, 180), Math.clamp(limit, 1, 100));
+        return store.unansweredTerms(
+                municipalities.requireBySlug(municipality).slug(), Math.clamp(days, 1, 180), Math.clamp(limit, 1, 100));
     }
 
     @GetMapping("/summary")
-    public Map<String, Object> summary(@RequestParam(defaultValue = "30") int days) {
-        return store.summary(Math.clamp(days, 1, 180));
+    public Map<String, Object> summary(
+            @RequestParam String municipality,
+            @RequestParam(defaultValue = "30") int days
+    ) {
+        return store.summary(municipalities.requireBySlug(municipality).slug(), Math.clamp(days, 1, 180));
     }
 }

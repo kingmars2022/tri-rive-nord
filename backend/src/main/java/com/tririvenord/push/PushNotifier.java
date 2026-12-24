@@ -48,7 +48,8 @@ public class PushNotifier {
         }
         try {
             SpecialNotice notice = notices.findById(noticeId).orElse(null);
-            if (notice == null) {
+            // A draft is nobody's news yet.
+            if (notice == null || !notice.active()) {
                 return;
             }
             // The notice's city only, matching the inbox fan-out.

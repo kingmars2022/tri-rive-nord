@@ -105,7 +105,7 @@ class PhotoSortingServiceTest {
     void refusesWithoutComposingWhenTheGuideDoesNotCoverWhatWasRecognised() {
         // Recognising an object is not the same as knowing its rule. A vision
         // model that has seen a million photos of paint tins still does not
-        // know what Blainville does with them.
+        // know what this town does with them.
         when(storage.awaitProcessed(eq(PHOTO_ID), any())).thenReturn(Optional.of(new byte[]{1}));
         when(identifier.identify(any(), any())).thenReturn(Optional.of(new MaterialIdentification(
                 "aquarium", List.of(), false)));
@@ -119,13 +119,30 @@ class PhotoSortingServiceTest {
         // Naming what it saw is the difference between "retake the photo" and
         // "phone the city" - two very different next steps for the resident.
         assertThat(answer.identifiedAs()).isEqualTo("aquarium");
-        assertThat(answer.answer()).contains("aquarium").contains("blainville.ca");
+        // And the city to phone is the one whose guide was searched. This named
+        // Blainville and blainville.ca in every town.
+        assertThat(answer.answer()).contains("aquarium").contains("Rosemere").contains("ville.rosemere.qc.ca")
+                .doesNotContainIgnoringCase("blainville");
 
         // Tagged "photo", so the gap report can tell apart what residents type
         // from what they photograph - the same material is worded very
         // differently through the two.
-        verify(queries).record(eq("photo"), eq(LanguageCode.en), eq("aquarium"),
+        verify(queries).record(eq("photo"), eq("rosemere"), eq(LanguageCode.en), eq("aquarium"),
                 any(), eq(false), eq(0d), eq(List.of()));
+    }
+
+    @Test
+    void theRefusalNamesTheTownInEveryLanguage() {
+        when(storage.awaitProcessed(eq(PHOTO_ID), any())).thenReturn(Optional.of(new byte[]{1}));
+        when(identifier.identify(any(), any())).thenReturn(Optional.of(new MaterialIdentification(
+                "aquarium", List.of(), false)));
+        when(retriever.retrieve(any(), any(), anyLong())).thenReturn(List.of());
+
+        for (LanguageCode language : LanguageCode.values()) {
+            assertThat(service.identify(PHOTO_ID, language, MUNI).orElseThrow().answer())
+                    .contains("aquarium").contains("Rosemere").contains("ville.rosemere.qc.ca")
+                    .doesNotContainIgnoringCase("blainville");
+        }
     }
 
     @Test

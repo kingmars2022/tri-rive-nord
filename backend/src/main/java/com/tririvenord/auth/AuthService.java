@@ -15,6 +15,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -39,6 +40,8 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
+    /** One transaction: a town or sector that does not exist must not leave half an account behind. */
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
 
@@ -55,9 +58,10 @@ public class AuthService {
         AppUser created = appUserMapper.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new IllegalStateException("User was not persisted"));
 
-        // Through the service, so a new account gets the default city and a
-        // sector that city has, rather than the constants this used to write.
-        userPreferences.insertDefaultFor(created.id());
+        // Through the service, so a new account gets the city the resident had
+        // chosen, or else the default one, and a sector that city has.
+        userPreferences.insertFor(created.id(), request.municipality(), request.sector(),
+                request.sectorAssumed(), request.languageCode(), request.reminderEnabled());
 
         String token = jwtService.generateToken(created.id(), created.email(), created.role());
         return new AuthResponse(token, created.id(), created.email(), created.role());

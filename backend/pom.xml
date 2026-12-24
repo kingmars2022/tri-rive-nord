@@ -205,6 +205,10 @@
                 <version>3.2.5</version>
                 <configuration>
                     <excludedGroups>integration</excludedGroups>
+                    <!-- The application's day is Quebec's (LocalClock). Tests
+                         that ask for LocalDate.now() must mean the same day,
+                         or they fail every evening on a UTC machine. -->
+                    <argLine>-Duser.timezone=America/Toronto</argLine>
                 </configuration>
             </plugin>
             <!--

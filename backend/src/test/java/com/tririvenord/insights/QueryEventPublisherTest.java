@@ -39,7 +39,7 @@ class QueryEventPublisherTest {
 
     @Test
     void publishesWhenEventsAreOn() {
-        publisher(true).record("text", LanguageCode.fr, "aquarium", "aquarium", false, 0d, List.of());
+        publisher(true).record("text", "blainville", LanguageCode.fr, "aquarium", "aquarium", false, 0d, List.of());
 
         verify(template).send(any(), any(), any());
     }
@@ -51,7 +51,7 @@ class QueryEventPublisherTest {
         // question. Kafka's send() also blocks for max.block.ms while broker
         // metadata is unavailable, so that was a request-path stall, not just
         // noise in the log.
-        publisher(false).record("text", LanguageCode.fr, "aquarium", "aquarium", false, 0d, List.of());
+        publisher(false).record("text", "blainville", LanguageCode.fr, "aquarium", "aquarium", false, 0d, List.of());
 
         verify(template, never()).send(any(), any(), any());
     }
@@ -67,7 +67,7 @@ class QueryEventPublisherTest {
         QueryEventPublisher broken = new QueryEventPublisher(provider, new ObjectMapper(), true);
 
         assertThatNoException().isThrownBy(() ->
-                broken.record("text", LanguageCode.en, "aquarium", "aquarium", false, 0d, List.of()));
+                broken.record("text", "blainville", LanguageCode.en, "aquarium", "aquarium", false, 0d, List.of()));
         verify(template, never()).send(any(), any(), any());
     }
 
@@ -79,6 +79,6 @@ class QueryEventPublisherTest {
         when(template.send(any(), any(), any())).thenThrow(new IllegalStateException("broker down"));
 
         assertThatNoException().isThrownBy(() ->
-                publisher(true).record("text", LanguageCode.en, "aquarium", "aquarium", false, 0d, List.of()));
+                publisher(true).record("text", "blainville", LanguageCode.en, "aquarium", "aquarium", false, 0d, List.of()));
     }
 }

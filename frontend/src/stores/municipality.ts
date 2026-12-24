@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { fetchMunicipalities, type Municipality } from "../api/municipalities";
-import { usePreferenceStore } from "./preferences";
+import { useAccountStore } from "./account";
+import { startingTown, usePreferenceStore } from "./preferences";
 
 type State = {
   all: Municipality[];
@@ -42,12 +43,36 @@ export const useMunicipalityStore = defineStore("municipalities", {
         preferences.setMunicipality(chosen.slug);
       }
       this.ensureValidSector();
+      this.recogniseOldGuess();
+    },
+
+    /**
+     * Marks the guess an older version made on switching town.
+     *
+     * <p>It took the town's first sector and saved it like a choice. The
+     * starting town is left out: its guess was the starting sector, which the
+     * preference store recognises by itself.
+     */
+    recogniseOldGuess() {
+      const preferences = usePreferenceStore();
+      if (!preferences.sectorInferred || preferences.municipality === startingTown) return;
+      const specific = this.sectors.filter((s) => s.code !== "all");
+      if (specific.length > 1 && specific[0]!.code === preferences.sector) {
+        preferences.assumeSector(preferences.sector);
+      }
     },
 
     select(slug: string) {
       const preferences = usePreferenceStore();
-      preferences.setMunicipality(slug);
+      if (slug !== preferences.municipality) {
+        preferences.setMunicipality(slug);
+        // The old sector goes even when the new town has one with the same
+        // code: it was an answer about the other town.
+        preferences.assumeSector("");
+      }
       this.ensureValidSector();
+      // City notices follow the account's town, not this browser's.
+      void useAccountStore().push();
     },
 
     /**
@@ -66,7 +91,7 @@ export const useMunicipalityStore = defineStore("municipalities", {
         // previous city's sector in place sent "north" to a city that has no
         // north, and the 404 that came back was shown to the resident as an
         // error. There is nothing valid to choose, so choose nothing.
-        preferences.setSector("");
+        preferences.assumeSector("");
         return;
       }
       if (!sectors.some((s) => s.code === preferences.sector)) {
@@ -76,8 +101,13 @@ export const useMunicipalityStore = defineStore("municipalities", {
         // recycling day, in Boisbriand everything. The server's
         // defaultSectorOf already skips it for new accounts; switching city
         // here did not.
-        const specific = sectors.find((s) => s.code !== "all");
-        preferences.setSector((specific ?? sectors[0]).code);
+        const specific = sectors.filter((s) => s.code !== "all");
+        const first = (specific[0] ?? sectors[0]).code;
+        if (specific.length > 1) {
+          preferences.assumeSector(first);
+        } else {
+          preferences.setSector(first); // the only one there is, so not a guess
+        }
       }
     }
   }

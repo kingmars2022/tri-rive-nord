@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 import HomeView from "./HomeView.vue";
 import { useMunicipalityStore } from "../stores/municipality";
 import type { Municipality } from "../api/municipalities";
@@ -57,7 +57,7 @@ describe("HomeView bin hours", () => {
     store.all = [municipality];
     store.loaded = true;
     store.select(municipality.slug);
-    const wrapper = mount(HomeView);
+    const wrapper = mount(HomeView, { global: { stubs: { RouterLink: RouterLinkStub } } });
     await flushPromises();
     return wrapper.text();
   }

@@ -3,6 +3,7 @@ import { computed, onMounted } from "vue";
 import { RouterLink, RouterView, useRouter } from "vue-router";
 import { useI18n } from "./useI18n";
 import { useAuthStore } from "./stores/auth";
+import { useAccountStore } from "./stores/account";
 import { useMunicipalityStore } from "./stores/municipality";
 import { usePreferenceStore } from "./stores/preferences";
 
@@ -11,6 +12,7 @@ const auth = useAuthStore();
 const router = useRouter();
 const municipalities = useMunicipalityStore();
 const preferences = usePreferenceStore();
+const account = useAccountStore();
 
 onMounted(() => {
   // Failing to load the list must not blank the application: the pages below
@@ -26,6 +28,7 @@ function onCityChange(event: Event) {
 
 function onLogout() {
   auth.logout();
+  account.reset();
   router.push("/");
 }
 </script>
@@ -64,6 +67,12 @@ function onLogout() {
       </nav>
     </header>
     <main>
+      <!-- On every page: the header switches town from any of them, and an
+           unsaved town means another town's notices. -->
+      <p v-if="auth.isAuthenticated && account.status === 'failed'" class="auth-error" role="alert">
+        {{ t("settings.notSaved") }}
+        <button type="button" class="link-button" @click="account.push()">{{ t("settings.retrySave") }}</button>
+      </p>
       <RouterView />
     </main>
   </div>

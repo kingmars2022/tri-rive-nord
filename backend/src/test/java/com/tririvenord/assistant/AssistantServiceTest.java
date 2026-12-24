@@ -78,7 +78,7 @@ class AssistantServiceTest {
 
         // The refusal is the row the city needs: a question the guide could
         // not answer used to vanish without trace.
-        verify(queries).record(eq("text"), eq(LanguageCode.fr), any(), any(),
+        verify(queries).record(eq("text"), eq("blainville"), eq(LanguageCode.fr), any(), any(),
                 eq(false), eq(0d), eq(List.of()));
     }
 
@@ -108,7 +108,7 @@ class AssistantServiceTest {
         // because the gap report groups on it.
         verify(retriever, never()).retrieve(any(), any(), anyLong());
         verify(composer, never()).composeWithMetadata(any(), any());
-        verify(queries).record(eq("text-cached"), eq(LanguageCode.fr), any(), any(),
+        verify(queries).record(eq("text-cached"), eq("blainville"), eq(LanguageCode.fr), any(), any(),
                 eq(true), eq(0d), eq(List.of()));
     }
 

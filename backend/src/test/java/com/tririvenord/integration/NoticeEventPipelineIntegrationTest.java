@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -100,8 +101,22 @@ class NoticeEventPipelineIntegrationTest {
                 """, RESIDENT_EMAIL);
     }
 
+    /**
+     * Retried, because the consumers may still be working: a test that only
+     * publishes returns before the fan-out has run, and a delivery landing
+     * between two of these deletes breaks the foreign key of the next one.
+     */
     @AfterEach
     void cleanUp() {
+        await().atMost(20, TimeUnit.SECONDS)
+                .ignoreExceptionsInstanceOf(DataIntegrityViolationException.class)
+                .until(() -> {
+                    deleteWhatThisTestMade();
+                    return true;
+                });
+    }
+
+    private void deleteWhatThisTestMade() {
         jdbc.update("delete from outbox_event where aggregate_id in "
                 + "(select id from special_notice where source_url = ?)", MARKER);
         jdbc.update("delete from resident_notification where notice_id in "

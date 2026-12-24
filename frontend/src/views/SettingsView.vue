@@ -5,7 +5,7 @@ import { usePreferenceStore } from "../stores/preferences";
 import { useMunicipalityStore } from "../stores/municipality";
 import { fetchStreets, type MunicipalitySector, type Street } from "../api/municipalities";
 import { useAuthStore } from "../stores/auth";
-import { api } from "../api/client";
+import { useAccountStore } from "../stores/account";
 import {
   browserSupportsPush,
   currentSubscription,
@@ -15,12 +15,6 @@ import {
 } from "../api/push";
 import type { Language } from "../i18n/messages";
 import type { Sector } from "../stores/preferences";
-
-type BackendPreference = {
-  sector: Sector;
-  languageCode: Language;
-  reminderEnabled: boolean;
-};
 
 const { t, language } = useI18n();
 const preferences = usePreferenceStore();
@@ -89,11 +83,11 @@ function chooseStreet(street: Street) {
   chosenStreet.value = street;
   streetResults.value = [];
   preferences.setSector(street.sectorCode as Sector);
-  persistToBackend();
+  account.push();
 }
 
 const auth = useAuthStore();
-const synced = ref(false);
+const account = useAccountStore();
 
 // Push has three independent preconditions - the browser, the resident's
 // permission, and a server key - and each one failing means something
@@ -110,16 +104,7 @@ onMounted(async () => {
     return;
   }
 
-  try {
-    const remote = await api.get<BackendPreference>("/preferences");
-    preferences.setLanguage(remote.languageCode);
-    preferences.setSector(remote.sector);
-    preferences.setRemindersEnabled(remote.reminderEnabled);
-    synced.value = true;
-  } catch {
-    synced.value = false;
-  }
-
+  await account.sync();
   await loadPushState();
 });
 
@@ -163,32 +148,19 @@ async function onPushChange(event: Event) {
   }
 }
 
-async function persistToBackend() {
-  if (!auth.isAuthenticated) {
-    return;
-  }
-
-  await api.put<BackendPreference>("/preferences", {
-    sector: preferences.sector,
-    languageCode: preferences.language,
-    reminderEnabled: preferences.remindersEnabled
-  });
-  synced.value = true;
-}
-
 function onLanguageChange(event: Event) {
   preferences.setLanguage((event.target as HTMLSelectElement).value as Language);
-  persistToBackend();
+  account.push();
 }
 
 function onSectorChange(event: Event) {
   preferences.setSector((event.target as HTMLSelectElement).value as Sector);
-  persistToBackend();
+  account.push();
 }
 
 function onReminderChange(event: Event) {
   preferences.setRemindersEnabled((event.target as HTMLInputElement).checked);
-  persistToBackend();
+  account.push();
 }
 </script>
 
@@ -196,9 +168,9 @@ function onReminderChange(event: Event) {
   <section class="page">
     <h1>{{ t("settings.title") }}</h1>
 
-    <p class="admin-note">
-      {{ auth.isAuthenticated ? t("settings.synced") : t("settings.signInToSync") }}
-    </p>
+    <!-- A save that failed is announced by the app shell, on every page. -->
+    <p v-if="!auth.isAuthenticated" class="admin-note">{{ t("settings.signInToSync") }}</p>
+    <p v-else-if="account.status === 'saved'" class="admin-note">{{ t("settings.synced") }}</p>
 
     <label>
       {{ t("settings.language") }}
