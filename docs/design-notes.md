@@ -1002,7 +1002,7 @@ Completed:
 - Docker Compose setup for PostgreSQL, Redis, and backend.
 - Backend Dockerfile.
 - Environment-variable-based configuration (database, JWT secret, seeded admin credentials).
-- 416 tests: 147 that need nothing but the JVM, 186 that run against real infrastructure, and 83 in the browser runtime. `mvn test` runs the first 147; `mvn test -Pintegration-test` runs 333, which is those 147 plus the 186, not 323 more.
+- 428 tests: 152 that need nothing but the JVM, 193 that run against real infrastructure, and 83 in the browser runtime. `mvn test` runs the first 152; `mvn test -Pintegration-test` runs 345, which is those 152 plus the 193, not 323 more.
 - Successful backend Maven build.
 - Successful frontend Vite production build (including `vue-tsc` type-checking).
 - `docker compose --env-file .env.example config` validates the Compose file.
@@ -1153,7 +1153,7 @@ Possible improvements:
 - A transactional outbox so a publish is never half-done, with idempotent consumers on the other side.
 - A recurring calendar that extends itself without ever undoing an administrator's cancellation.
 - Photo uploads that never pass through the application, with EXIF stripped before anything is served.
-- 416 tests, of which 186 run against real infrastructure rather than mocks - which is how most of the bugs in the history of this repository were found, including both defects the multi-city change introduced: a registration that could not succeed because the default preference row named no city, and a default sector of `all`, which matches only city-wide collections and would have hidden half of what a resident needs.
+- 428 tests, of which 193 run against real infrastructure rather than mocks - which is how most of the bugs in the history of this repository were found, including both defects the multi-city change introduced: a registration that could not succeed because the default preference row named no city, and a default sector of `all`, which matches only city-wide collections and would have hidden half of what a resident needs.
 
 ## Project Positioning
 

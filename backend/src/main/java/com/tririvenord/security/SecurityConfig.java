@@ -1,5 +1,6 @@
 package com.tririvenord.security;
 
+import com.tririvenord.publicapi.PublicApiConfig;
 import com.tririvenord.user.AppUserMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -76,6 +77,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/photos/upload-url").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/photos/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/photos/*/identify").permitAll()
+                        // The public API. Reads, plus asking a question; its own
+                        // per-IP limit is in PublicApiConfig.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/municipalities/*/questions").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
@@ -131,6 +136,16 @@ public class SecurityConfig {
         configuration.setExposedHeaders(List.of("Retry-After"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // The public API is for other people's pages too, so any origin may
+        // call it. Safe because it takes no credentials and only reads.
+        // Registered first: the first matching pattern wins.
+        CorsConfiguration publicApi = new CorsConfiguration();
+        publicApi.setAllowedOrigins(List.of("*"));
+        publicApi.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        publicApi.setAllowedHeaders(List.of("Content-Type"));
+        publicApi.setExposedHeaders(List.of("Retry-After",
+                PublicApiConfig.LIMIT_HEADER, PublicApiConfig.REMAINING_HEADER));
+        source.registerCorsConfiguration("/api/v1/**", publicApi);
         source.registerCorsConfiguration("/api/**", configuration);
         return source;
     }

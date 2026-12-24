@@ -72,7 +72,23 @@ mybatis:
   configuration:
     map-underscore-to-camel-case: true
 
+# The public API's documentation. Only /api/v1 is described: the rest is the
+# website's own and may change without notice.
+springdoc:
+  paths-to-match: /api/v1/**
+  api-docs:
+    path: /api/v1/openapi
+  swagger-ui:
+    path: /docs
+
 app:
+  # The header this deployment's own proxy overwrites with the caller's
+  # address, e.g. CF-Connecting-IP behind Cloudflare. Empty means use the
+  # connection's address. Never name a header a caller can set themselves:
+  # every per-IP quota keys on it. See ClientAddress.
+  client-ip-header: ${CLIENT_IP_HEADER:}
+  public-api:
+    requests-per-minute: ${PUBLIC_API_RATE_LIMIT:60}
   cors:
     # Origins the browser may call this API from, comma separated. The default
     # is the Vite dev server, so a fresh clone needs nothing; a deployment sets

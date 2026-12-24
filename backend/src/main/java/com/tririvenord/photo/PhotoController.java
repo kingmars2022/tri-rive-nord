@@ -2,6 +2,7 @@ package com.tririvenord.photo;
 
 import com.tririvenord.assistant.AssistantRateLimiter;
 import com.tririvenord.municipality.MunicipalityService;
+import com.tririvenord.common.ClientAddress;
 import com.tririvenord.common.LanguageCode;
 import com.tririvenord.photo.dto.PhotoAnswer;
 import com.tririvenord.photo.dto.UploadRequest;
@@ -43,19 +44,22 @@ public class PhotoController {
     private final AssistantRateLimiter rateLimiter;
     private final PhotoSortingService sorting;
     private final MunicipalityService municipalities;
+    private final ClientAddress clientAddress;
 
     public PhotoController(
             PhotoStorage storage,
             PhotoProperties properties,
             AssistantRateLimiter rateLimiter,
             PhotoSortingService sorting,
-            MunicipalityService municipalities
+            MunicipalityService municipalities,
+            ClientAddress clientAddress
     ) {
         this.storage = storage;
         this.properties = properties;
         this.rateLimiter = rateLimiter;
         this.sorting = sorting;
         this.municipalities = municipalities;
+        this.clientAddress = clientAddress;
     }
 
     /**
@@ -80,7 +84,7 @@ public class PhotoController {
         requireEnabled();
         // Signing an upload URL is cheap, but each one issued is storage
         // someone else pays for, so it shares the assistant's per-IP quota.
-        rateLimiter.check(http.getRemoteAddr());
+        rateLimiter.check(clientAddress.of(http));
 
         if (!ALLOWED_TYPES.contains(request.contentType())) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
@@ -116,7 +120,7 @@ public class PhotoController {
         requirePhotoId(photoId);
         // A vision call is the most expensive request this application can
         // make, so it shares the assistant's per-IP quota.
-        rateLimiter.check(http.getRemoteAddr());
+        rateLimiter.check(clientAddress.of(http));
 
         long municipalityId = municipalities.requireBySlug(municipality).id();
 

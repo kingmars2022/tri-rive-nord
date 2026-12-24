@@ -24,7 +24,7 @@ about a minute to wake the container and the database.
 ```mermaid
 flowchart LR
     V["Vue 3 console<br/>FR / EN / ZH"] -->|"Bearer JWT"| F["JwtAuthenticationFilter"]
-    F --> A["Spring Boot<br/>14 controllers"]
+    F --> A["Spring Boot<br/>18 controllers"]
     A -->|"cache-aside + rate limit"| R[("Redis")]
     A -->|"retrieval only"| AI["Sorting assistant<br/>RAG, FR/EN/ZH"]
     A -->|"reads run, writes wait"| AG["Admin agent<br/>plan, then approve"]
@@ -283,9 +283,15 @@ real free tier in 2026, and the three settings that bite: the port, Redis over
 TLS, and where the frontend finds the API.
 [`docs/deployment.md`](docs/deployment.md)
 
+## Public API
+
+`/api/v1` serves the calendars, guides and notices to other programs: no key, a
+per-address limit, any origin, and its own response shapes so the site can
+change without breaking callers. [`docs/api.md`](docs/api.md)
+
 ## Tests
 
-416 tests: 147 backend unit, 186 backend integration, 83 frontend.
+428 tests: 152 backend unit, 193 backend integration, 83 frontend.
 
 Counted from a full run on 2026-12-24, all passing.
 
@@ -293,6 +299,8 @@ Backend unit tests, no Docker needed:
 
 | Suite | Tests | What it covers |
 |---|---|---|
+| `PublicApiRateLimiterTest` | 3 | the public API's per-minute limit, per address |
+| `ClientAddressTest` | 2 | which address a quota counts, and that untrusted headers are ignored |
 | `AuthServiceTest` | 3 | registration, login, password hashing |
 | `JwtServiceTest` | 3 | token issue, parse, rejection |
 | `SortingItemServiceTest` | 5 | multilingual search and keyword matching |
@@ -357,6 +365,7 @@ running in-process:
 | `ResidentQueryInsightsIntegrationTest` | 6 | question → Kafka → MongoDB → gap report, and no resident identified |
 | `AuditStoreIntegrationTest` | 6 | one audit contract, run against MongoDB and PostgreSQL JSON |
 | `SmallFixesIntegrationTest` | 3 | French accents in the guides, an unpadded pizza-box answer, the admin list starting today |
+| `PublicApiIntegrationTest` | 7 | `/api/v1` as an outside caller meets it: no key, limits, errors, any origin, its documentation |
 | `ReviewFixesIntegrationTest` | 5 | the inbox shows current notices only, a hand-moved collection survives a holiday, clashes are explained, 2027 dates say they are projected |
 
 Frontend, with Vitest in happy-dom — no browser, no backend, runs in about three seconds:
@@ -420,8 +429,8 @@ so it serves anyway. The quota itself is enforced in both modes whenever Redis
 answers.
 
 Two things that a per-IP quota is not: a global spending limit (many addresses,
-many hours) and proxy-aware (it keys on `getRemoteAddr()`, so a reverse proxy
-needs a trusted-proxy boundary configured before deployment). Set spending
+many hours) and proxy-aware by default (it keys on `getRemoteAddr()` until
+`CLIENT_IP_HEADER` names the header your proxy overwrites). Set spending
 controls at the provider before exposing a paid composer publicly.
 
 The sorting guide has one source. It used to have two — the resident cards

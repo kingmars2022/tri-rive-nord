@@ -87,6 +87,12 @@ means garbage sitting at home for another week or two.
 <img src="docs/verification/screenshots/14-agent-applied.png" width="290" alt="The change applied after a staff member approved it" />
 </p>
 
+### As a developer
+
+The same calendars and guides are open as a free JSON API, with no key: see
+[docs/api.md](docs/api.md), or try it in the browser at
+[`/docs`](https://blainville-waste-sorting.onrender.com/docs).
+
 ## Why it works this way
 
 - **The assistant never guesses.** It answers only from the selected city's own guide. If the

@@ -8,7 +8,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -53,6 +56,19 @@ public class GlobalExceptionHandler {
             fieldErrors.put(path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
         }
         return ResponseEntity.badRequest().body(ApiError.of(400, "Validation failed", fieldErrors));
+    }
+
+    /** A query parameter that is missing or not of its type, or a body that is not the JSON asked for. */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class,
+            HttpMessageNotReadableException.class})
+    public ResponseEntity<ApiError> handleUnreadableRequest(Exception ex) {
+        String message = "The request body is missing or is not valid JSON for this endpoint.";
+        if (ex instanceof MissingServletRequestParameterException missing) {
+            message = "Missing parameter: " + missing.getParameterName();
+        } else if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            message = "Invalid value for: " + mismatch.getName();
+        }
+        return ResponseEntity.badRequest().body(ApiError.of(400, message));
     }
 
     /**
