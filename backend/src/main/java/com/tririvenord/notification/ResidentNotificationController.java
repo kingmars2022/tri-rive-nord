@@ -1,5 +1,7 @@
 package com.tririvenord.notification;
 
+import java.time.LocalDate;
+import com.tririvenord.common.LocalClock;
 import com.tririvenord.security.AppUserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,13 +35,13 @@ public class ResidentNotificationController {
 
     @GetMapping
     public List<ResidentNotification> inbox(@AuthenticationPrincipal AppUserPrincipal principal) {
-        return mapper.findForUser(principal.id(), MAX);
+        return mapper.findForUser(principal.id(), today(), MAX);
     }
 
     /** Drives the badge, so the page does not have to fetch the whole inbox to draw a number. */
     @GetMapping("/unread-count")
     public Map<String, Long> unreadCount(@AuthenticationPrincipal AppUserPrincipal principal) {
-        return Map.of("unread", mapper.countUnread(principal.id()));
+        return Map.of("unread", mapper.countUnread(principal.id(), today()));
     }
 
     @PostMapping("/{id}/read")
@@ -52,6 +54,10 @@ public class ResidentNotificationController {
             // answer, so the response cannot be used to discover which.
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No unread notification with that id.");
         }
-        return Map.of("unread", mapper.countUnread(principal.id()));
+        return Map.of("unread", mapper.countUnread(principal.id(), today()));
+    }
+
+    private static LocalDate today() {
+        return LocalDate.now(LocalClock.system());
     }
 }

@@ -193,7 +193,8 @@ class CollectionCalendarIntegrationTest {
         jdbc.update("delete from collection_event where municipality_id = ? and collection_date >= ?", MUNI, today);
 
         CollectionScheduleRule organics = rules.findActive().stream()
-                .filter(rule -> rule.collectionType() == CollectionType.organic)
+                .filter(rule -> rule.municipalityId() == MUNI && rule.validUntil() == null
+                        && rule.collectionType() == CollectionType.organic)
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the seed no longer has an organics rule"));
         LocalDate closed = organics.occurrencesAfter(today, today.plusDays(30)).getFirst();

@@ -885,7 +885,7 @@ watch(
 
           <label>
             {{ t("admin.nameFr") }}
-            <input v-model="sortingDraft.nameFr" type="text" required />
+            <input v-model="sortingDraft.nameFr" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.instruction") }} (FR)
@@ -910,7 +910,7 @@ watch(
 
           <label>
             {{ t("admin.nameEn") }}
-            <input v-model="sortingDraft.nameEn" type="text" required />
+            <input v-model="sortingDraft.nameEn" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.instruction") }} (EN)
@@ -935,7 +935,7 @@ watch(
 
           <label>
             {{ t("admin.nameZh") }}
-            <input v-model="sortingDraft.nameZh" type="text" required />
+            <input v-model="sortingDraft.nameZh" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.instruction") }} (ZH)
@@ -1023,15 +1023,15 @@ watch(
           </label>
           <label>
             {{ t("admin.nameFr") }}
-            <input v-model="noticeDraft.titleFr" type="text" required />
+            <input v-model="noticeDraft.titleFr" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.nameEn") }}
-            <input v-model="noticeDraft.titleEn" type="text" required />
+            <input v-model="noticeDraft.titleEn" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.nameZh") }}
-            <input v-model="noticeDraft.titleZh" type="text" required />
+            <input v-model="noticeDraft.titleZh" type="text" maxlength="255" required />
           </label>
           <label>
             {{ t("admin.noticeBody") }} (FR)
@@ -1118,15 +1118,15 @@ watch(
           </label>
           <label>
             {{ t("admin.nameFr") }}
-            <input v-model="holidayDraft.nameFr" type="text" required />
+            <input v-model="holidayDraft.nameFr" type="text" maxlength="200" required />
           </label>
           <label>
             {{ t("admin.nameEn") }}
-            <input v-model="holidayDraft.nameEn" type="text" required />
+            <input v-model="holidayDraft.nameEn" type="text" maxlength="200" required />
           </label>
           <label>
             {{ t("admin.nameZh") }}
-            <input v-model="holidayDraft.nameZh" type="text" required />
+            <input v-model="holidayDraft.nameZh" type="text" maxlength="200" required />
           </label>
           <label>
             {{ t("admin.sourceUrl") }}

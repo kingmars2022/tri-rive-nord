@@ -196,7 +196,7 @@ class RosemereCalendarIntegrationTest {
         assertThat(eventsOf("secteur-2", "2027-01-02", "2027-02-28"))
                 .isNotEmpty()
                 .allSatisfy(event -> assertThat(event.noteFr()).containsAnyOf(
-                        "en attendant celui de 2027", "dates prolongees au meme rythme"));
+                        "en attendant celui de 2027", "dates prolongées au même rythme"));
     }
 
     @Test

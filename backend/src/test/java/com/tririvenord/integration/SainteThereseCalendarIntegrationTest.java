@@ -221,7 +221,7 @@ class SainteThereseCalendarIntegrationTest {
                 .getFirst();
 
         assertThat(christmasEve.noteEn()).contains("Christmas Day");
-        assertThat(christmasEve.noteFr()).contains("Noel");
+        assertThat(christmasEve.noteFr()).contains("Noël");
     }
 
     /**

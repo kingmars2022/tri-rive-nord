@@ -13,6 +13,7 @@ import { askAssistant, type AssistantAnswer } from "../api/assistant";
 import { askAboutPhoto, photosEnabled, type PhotoAnswer } from "../api/photo";
 import { ApiError } from "../api/client";
 import { usePreferenceStore } from "../stores/preferences";
+import { foldText } from "../text";
 
 const { language, t } = useI18n();
 const preferences = usePreferenceStore();
@@ -166,7 +167,7 @@ const specialReminderItems = computed(() =>
 );
 
 const filteredItems = computed(() => {
-  const normalizedQuery = query.value.trim().toLocaleLowerCase();
+  const normalizedQuery = foldText(query.value.trim());
 
   return items.value.filter((item) => {
     const matchesDestination =
@@ -179,14 +180,13 @@ const filteredItems = computed(() => {
       return false;
     }
 
-    const searchableText = [
+    const searchableText = foldText([
       translation.name,
       translation.instruction,
       ...translation.examples,
       ...keywordsFor(item, language.value)
     ]
-      .join(" ")
-      .toLocaleLowerCase();
+      .join(" "));
 
     const matchesQuery = normalizedQuery.length === 0 || searchableText.includes(normalizedQuery);
     return matchesDestination && matchesQuery;

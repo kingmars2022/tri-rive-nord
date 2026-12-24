@@ -1,5 +1,6 @@
 package com.tririvenord.notice;
 
+import com.tririvenord.common.LocalClock;
 import com.tririvenord.config.CacheConfig;
 import com.tririvenord.events.OutboxRecorder;
 import com.tririvenord.notice.dto.NoticeRequest;
@@ -26,7 +27,7 @@ public class SpecialNoticeService {
     public SpecialNoticeService(SpecialNoticeMapper mapper, OutboxRecorder outbox) {
         this.mapper = mapper;
         this.outbox = outbox;
-        this.clock = Clock.systemDefaultZone();
+        this.clock = LocalClock.system();
     }
 
     /**

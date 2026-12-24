@@ -174,7 +174,7 @@ export const messages = {
     "admin.availability": "Disponibilité",
     "admin.examples": "Exemples (séparés par des virgules)",
     "admin.active": "Actif",
-    "admin.noNotices": "Aucun avis publie",
+    "admin.noNotices": "Aucun avis publié",
     "admin.noScheduleEvents": "Aucune collecte enregistrée",
     "admin.previous": "Précédent",
     "admin.next": "Suivant",

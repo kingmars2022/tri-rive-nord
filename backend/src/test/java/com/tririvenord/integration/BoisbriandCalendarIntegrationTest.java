@@ -187,7 +187,7 @@ class BoisbriandCalendarIntegrationTest {
 
         assertThat(events.findUpcoming(city, Sector.of("a-mardi"),
                 LocalDate.parse("2026-12-22"), LocalDate.parse("2026-12-22")))
-                .allSatisfy(event -> assertThat(event.noteFr()).endsWith("D'apres le calendrier 2026 de la Ville."));
+                .allSatisfy(event -> assertThat(event.noteFr()).endsWith("D'après le calendrier 2026 de la Ville."));
         assertThat(events.findUpcoming(city, Sector.of("a-mardi"),
                 LocalDate.parse("2027-01-05"), LocalDate.parse("2027-01-05")))
                 .isNotEmpty()
@@ -239,7 +239,7 @@ class BoisbriandCalendarIntegrationTest {
                 "select note_fr from collection_schedule_rule "
                         + "where municipality_id = ? and valid_until <= date '2027-01-01'", String.class, city))
                 .hasSize(32)
-                .allSatisfy(note -> assertThat(note).endsWith("D'apres le calendrier 2026 de la Ville."));
+                .allSatisfy(note -> assertThat(note).endsWith("D'après le calendrier 2026 de la Ville."));
         assertThat(jdbc.queryForList(
                 "select note_fr from collection_schedule_rule "
                         + "where municipality_id = ? and anchor_date > date '2027-01-01'", String.class, city))

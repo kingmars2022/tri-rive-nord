@@ -1,5 +1,7 @@
 package com.tririvenord.collection;
 
+import java.util.HashSet;
+import com.tririvenord.common.LocalClock;
 import com.tririvenord.config.CacheConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,7 +72,7 @@ public class CollectionCalendarTopUp {
             @Value("${app.collection.calendar.enabled:true}") boolean enabled,
             @Value("${app.collection.calendar.horizon-days:180}") int horizonDays
     ) {
-        this(rules, holidays, events, cacheManager, Clock.systemDefaultZone(), enabled, horizonDays);
+        this(rules, holidays, events, cacheManager, LocalClock.system(), enabled, horizonDays);
     }
 
     /**
@@ -149,6 +151,11 @@ public class CollectionCalendarTopUp {
         // small and every rule in a city asks it the same questions, but a
         // holiday is a local fact, so one city's closures must not move
         // another city's collections.
+        // Occurrences an administrator has edited are on the calendar already,
+        // wherever they were put. After a rebuild rewinds the marks, this is
+        // what keeps the original from coming back beside the edited one.
+        Set<RuleOccurrence> handEdited = new HashSet<>(events.findHandEditedOccurrences(earliest));
+
         Map<Long, HolidayShift> shiftsByCity = new HashMap<>();
 
         for (CollectionScheduleRule rule : rules.findActive()) {
@@ -163,9 +170,12 @@ public class CollectionCalendarTopUp {
             LocalDate mark = rule.generatedThrough();
             LocalDate from = mark.isBefore(earliest) ? earliest.minusDays(1) : mark;
 
-            List<CollectionEvent> generated = new ArrayList<>();
+            List<GeneratedCollection> generated = new ArrayList<>();
             Set<LocalDate> taken = new LinkedHashSet<>();
             for (LocalDate date : rule.occurrencesAfter(from, horizon)) {
+                if (handEdited.contains(new RuleOccurrence(rule.id(), date))) {
+                    continue;
+                }
                 HolidayShift.Shifted shifted = shift.apply(date, rule.sector());
                 if (shifted.date().isBefore(today)) {
                     continue; // scheduled in the window, but landed in the past
@@ -187,7 +197,7 @@ public class CollectionCalendarTopUp {
                     continue;
                 }
 
-                generated.add(new CollectionEvent(
+                generated.add(new GeneratedCollection(new CollectionEvent(
                         // The city comes from the rule rather than from a
                         // parameter: a generated occurrence belongs to
                         // whichever city's pattern produced it, and there is
@@ -196,7 +206,7 @@ public class CollectionCalendarTopUp {
                         shifted.explain(rule.noteFr(), CollectionHoliday::nameFr, MOVED_FR),
                         shifted.explain(rule.noteEn(), CollectionHoliday::nameEn, MOVED_EN),
                         shifted.explain(rule.noteZh(), CollectionHoliday::nameZh, MOVED_ZH),
-                        rule.sourceUrl()));
+                        rule.sourceUrl()), rule.id(), date));
             }
 
             if (generated.isEmpty()) {

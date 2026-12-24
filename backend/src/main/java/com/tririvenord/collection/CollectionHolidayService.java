@@ -1,5 +1,6 @@
 package com.tririvenord.collection;
 
+import com.tririvenord.common.LocalClock;
 import com.tririvenord.collection.dto.CollectionHolidayRequest;
 import com.tririvenord.config.CacheConfig;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +45,7 @@ public class CollectionHolidayService {
             CollectionCalendarTopUp topUp,
             CacheManager cacheManager
     ) {
-        this(holidays, events, rules, topUp, cacheManager, Clock.systemDefaultZone());
+        this(holidays, events, rules, topUp, cacheManager, LocalClock.system());
     }
 
     /** The clock is injectable so a test can rebuild the calendar at a date it chooses. */
@@ -123,7 +124,8 @@ public class CollectionHolidayService {
      *
      * <p>Two bounds keep this honest. It deletes only generated occurrences,
      * so an administrator's own hand-entered collection is not collateral
-     * damage - that is what {@code generated} in {@code V16} is for. And it
+     * damage - that is what {@code auto_generated} is for, and editing a generated
+     * collection makes it the administrator's own. And it
      * never reaches before today: the past is not rebuilt, because nothing
      * reads it and changing it would be rewriting history.
      *
