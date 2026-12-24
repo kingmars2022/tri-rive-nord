@@ -55,11 +55,13 @@ means garbage sitting at home for another week or two.
    does a dirty pizza box go?" The answer shows which part of
    your city's guide it came from, so you can check it.
 4. **Take a photo.** If you don't know what to call something, photograph it. The site works
-   out what it is, then looks it up in your city's guide.
+   out what it is, then looks it up in your city's guide. (Turned off on the live demo, because
+   it needs a paid AWS account.)
 5. **Get notices.** Holiday delays and special pickups show up on your home page.
 6. **Be reminded on your phone.** You can turn on browser notifications for the same
    notices. It is off unless you ask for it, and the notices stay on your home page either
-   way, so a blocked notification costs you a buzz rather than the notice.
+   way, so a blocked notification costs you a buzz rather than the notice. (It also needs keys
+   set up on the server, and has not yet been tried on a real phone.)
 
 <p>
 <img src="docs/verification/screenshots/10-assistant-fr.png" width="290" alt="Assistant answering a question about a dirty pizza box" />

@@ -120,13 +120,3 @@ Two more problems, both real:
 
 After these, every sweep records no problems: 0 in the data, 0 in 120 page
 loads, 20 of 20 saves, 29 of 29 API checks, 88 of 88 questions.
-
-## Not changed
-
-- The guide entries themselves are still written without accents
-  ("Papiers et cartons souilles d aliments"), as every migration has stored
-  them. Rewriting four towns' guides is a data change of its own.
-- The admin collection list starts at its latest date (May 2027), so this
-  week is on the last page.
-- A pizza-box answer lists "Boite de conserve" as a related entry, on the
-  shared word "boite".

@@ -68,7 +68,7 @@ login issue a signed token; a custom `JwtAuthenticationFilter` validates every
 request through `AppUserDetailsService` before it reaches a controller.
 Passwords are BCrypt-hashed. The admin account is seeded from environment
 variables, so no one can promote themselves by posting the right JSON.
-[`security/`](backend/src/main/java/com/bienvenueblainville/security)
+[`security/`](backend/src/main/java/com/tririvenord/security)
 
 **401 and 403 mean different things here.** An unauthenticated request gets
 401 from `HttpStatusEntryPoint`; an authenticated request without the ADMIN
@@ -85,7 +85,7 @@ Lettuce is configured to reject commands while disconnected — without that,
 a dead Redis still returned correct data but took 4 seconds per request.
 Measured (on MySQL, before the move): 603 `SELECT`s become 1, and killing `redis-server` mid-run
 costs 0.01s instead of 4.0s.
-[`config/CacheConfig.java`](backend/src/main/java/com/bienvenueblainville/config/CacheConfig.java),
+[`config/CacheConfig.java`](backend/src/main/java/com/tririvenord/config/CacheConfig.java),
 [measurements](docs/verification/redis-cache-results.md)
 
 **The sorting assistant answers only from the guide, and calls no model when
@@ -107,7 +107,7 @@ set that was also used while tuning the stopword list — a development result,
 not a held-out estimate. Claude's live API path has never been exercised
 against the real API. Claude is optional either way: the default composer
 needs no key and costs nothing.
-[`assistant/`](backend/src/main/java/com/bienvenueblainville/assistant),
+[`assistant/`](backend/src/main/java/com/tririvenord/assistant),
 [measurements](docs/verification/assistant-results.md)
 
 **The admin agent proposes; a person approves.** An administrator types
@@ -119,7 +119,7 @@ executes every tool the model calls and cannot express "read the real
 schedule, but don't touch it". The line an administrator reads is generated
 from the arguments that will actually run, not asked of the model, so it
 cannot misrepresent them.
-[`agent/`](backend/src/main/java/com/bienvenueblainville/agent),
+[`agent/`](backend/src/main/java/com/tririvenord/agent),
 [what was verified](docs/verification/agent-results.md)
 
 **A photo of the thing, when you don't know what it's called.** The resident
@@ -141,7 +141,7 @@ every EXIF segment including the GPS coordinates of whatever curb the resident
 was standing on. Only that stripped copy has a route; the original is
 unreachable and expires in 7 days. Proven against a real JPEG with a real EXIF
 GPS block, not asserted.
-[`photo/`](backend/src/main/java/com/bienvenueblainville/photo),
+[`photo/`](backend/src/main/java/com/tririvenord/photo),
 [`infra/template.yaml`](infra/template.yaml),
 [what ran and what didn't](docs/verification/photo-pipeline-results.md)
 
@@ -155,7 +155,7 @@ document store** — shape varies by source, the reads are aggregations rather
 than lookups, and a TTL index expires questions at 180 days with no scheduled
 job. No resident is identified; the question and what the guide did with it is
 the whole record.
-[`insights/`](backend/src/main/java/com/bienvenueblainville/insights),
+[`insights/`](backend/src/main/java/com/tririvenord/insights),
 [what it found](docs/verification/insights-and-inbox-results.md)
 
 **Two event streams, opposite guarantees, on purpose.** A notice event must
@@ -175,7 +175,7 @@ event row is inserted in the *same database transaction* as the notice, and a
 relay moves committed rows to Kafka afterwards. That makes delivery
 at-least-once, so both consumers are idempotent on the event id — a single
 upsert, not a read-then-write that two replays could race.
-[`events/`](backend/src/main/java/com/bienvenueblainville/events),
+[`events/`](backend/src/main/java/com/tririvenord/events),
 [what was verified](docs/verification/events-and-audit-results.md)
 
 **The audit trail is implemented twice, and the SQL store wins.** `AuditStore` has a
