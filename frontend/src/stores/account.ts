@@ -87,8 +87,18 @@ export const useAccountStore = defineStore("account", () => {
       remote.municipality === preferences.municipality &&
       remote.sector === preferences.sector &&
       assumed === preferences.sectorAssumed;
+    // The account only guessed and this browser has the resident's answer for
+    // the same town: the answer wins, and the account learns it. An inferred
+    // answer equal to the guess may just be that guess, read back earlier.
+    const answeredHere =
+      assumed &&
+      remote.municipality === preferences.municipality &&
+      preferences.sector !== "" &&
+      !preferences.sectorAssumed &&
+      !(preferences.sectorInferred && preferences.sector === remote.sector);
     preferences.setLanguage(remote.languageCode);
     preferences.setRemindersEnabled(remote.reminderEnabled);
+    if (answeredHere) return push();
     if (!same) {
       preferences.setMunicipality(remote.municipality);
       // A guess stays a guess: applied as a choice, the home page's warning

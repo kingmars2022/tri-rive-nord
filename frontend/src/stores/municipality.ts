@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { fetchMunicipalities, type Municipality } from "../api/municipalities";
 import { useAccountStore } from "./account";
-import { usePreferenceStore } from "./preferences";
+import { startingTown, usePreferenceStore } from "./preferences";
 
 type State = {
   all: Municipality[];
@@ -43,6 +43,23 @@ export const useMunicipalityStore = defineStore("municipalities", {
         preferences.setMunicipality(chosen.slug);
       }
       this.ensureValidSector();
+      this.recogniseOldGuess();
+    },
+
+    /**
+     * Marks the guess an older version made on switching town.
+     *
+     * <p>It took the town's first sector and saved it like a choice. The
+     * starting town is left out: its guess was the starting sector, which the
+     * preference store recognises by itself.
+     */
+    recogniseOldGuess() {
+      const preferences = usePreferenceStore();
+      if (!preferences.sectorInferred || preferences.municipality === startingTown) return;
+      const specific = this.sectors.filter((s) => s.code !== "all");
+      if (specific.length > 1 && specific[0]!.code === preferences.sector) {
+        preferences.assumeSector(preferences.sector);
+      }
     },
 
     select(slug: string) {
