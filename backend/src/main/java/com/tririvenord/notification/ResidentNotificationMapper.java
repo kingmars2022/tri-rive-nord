@@ -1,5 +1,6 @@
 package com.tririvenord.notification;
 
+import java.time.LocalDate;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -22,9 +23,10 @@ public interface ResidentNotificationMapper {
             @Param("eventId") String eventId
     );
 
-    List<ResidentNotification> findForUser(@Param("userId") Long userId, @Param("limit") int limit);
+    List<ResidentNotification> findForUser(@Param("userId") Long userId, @Param("today") LocalDate today,
+                                           @Param("limit") int limit);
 
-    long countUnread(@Param("userId") Long userId);
+    long countUnread(@Param("userId") Long userId, @Param("today") LocalDate today);
 
     int markRead(@Param("userId") Long userId, @Param("id") Long id);
 }

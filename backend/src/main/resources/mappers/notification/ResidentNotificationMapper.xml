@@ -20,6 +20,15 @@
         on conflict on constraint uq_resident_notification do nothing
     </insert>
 
+    <!--
+        The same window as the public list. Delivery happens once, when the
+        notice is created; without this a draft was shown at once, a notice for
+        March in December, and an expired one until somebody dismissed it.
+    -->
+    <sql id="visible">
+        s.active = true and s.starts_on &lt;= #{today} and s.ends_on &gt;= #{today}
+    </sql>
+
     <select id="findForUser" resultType="com.tririvenord.notification.ResidentNotification">
         select n.id            as id,
                n.notice_id     as noticeId,
@@ -39,6 +48,7 @@
         -->
         join special_notice s on s.id = n.notice_id
         where n.user_id = #{userId}
+          and <include refid="visible"/>
         order by n.created_at desc
         limit #{limit}
     </select>
@@ -48,6 +58,7 @@
         from resident_notification n
         join special_notice s on s.id = n.notice_id
         where n.user_id = #{userId} and n.read_at is null
+          and <include refid="visible"/>
     </select>
 
     <update id="markRead">

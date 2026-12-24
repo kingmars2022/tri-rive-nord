@@ -1,5 +1,6 @@
 package com.tririvenord.collection;
 
+import com.tririvenord.common.LocalClock;
 import com.tririvenord.collection.dto.CollectionEventRequest;
 import com.tririvenord.common.Page;
 import com.tririvenord.common.Sector;
@@ -23,7 +24,7 @@ public class CollectionService {
 
     public CollectionService(CollectionEventMapper mapper) {
         this.mapper = mapper;
-        this.clock = Clock.systemDefaultZone();
+        this.clock = LocalClock.system();
     }
 
     /**

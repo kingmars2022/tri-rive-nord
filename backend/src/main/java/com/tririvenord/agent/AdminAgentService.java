@@ -1,5 +1,6 @@
 package com.tririvenord.agent;
 
+import com.tririvenord.common.LocalClock;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
@@ -98,7 +99,7 @@ public class AdminAgentService {
         this.model = properties.model();
         this.catalog = catalog;
         this.planStore = planStore;
-        this.clock = Clock.systemDefaultZone();
+        this.clock = LocalClock.system();
     }
 
     // ------------------------------------------------------------------ plan

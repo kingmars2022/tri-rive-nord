@@ -83,16 +83,32 @@
     </insert>
 
     <insert id="insertGenerated">
-        insert into collection_event (municipality_id, collection_date, sector, collection_type, bin_color, note_fr, note_en, note_zh, source_url, auto_generated)
+        insert into collection_event (municipality_id, collection_date, sector, collection_type, bin_color, note_fr, note_en, note_zh, source_url, auto_generated,
+                                      rule_id, scheduled_date)
         values
         <foreach collection="events" item="event" separator=",">
-            (#{event.municipalityId}, #{event.collectionDate}, #{event.sector}, #{event.collectionType}, #{event.binColor},
-             #{event.noteFr}, #{event.noteEn}, #{event.noteZh}, #{event.sourceUrl}, true)
+            (#{event.event.municipalityId}, #{event.event.collectionDate}, #{event.event.sector}, #{event.event.collectionType}, #{event.event.binColor},
+             #{event.event.noteFr}, #{event.event.noteEn}, #{event.event.noteZh}, #{event.event.sourceUrl}, true,
+             #{event.ruleId}, #{event.scheduledDate})
         </foreach>
         <!-- Repeatable by design: see the unique key, widened per city in V21. -->
         on conflict on constraint uq_collection_event do nothing
     </insert>
 
+    <select id="findHandEditedOccurrences" resultType="com.tririvenord.collection.RuleOccurrence">
+        select rule_id as ruleId, scheduled_date as scheduledDate
+        from collection_event
+        where auto_generated = false
+          and rule_id is not null
+          and scheduled_date &gt;= #{from}
+    </select>
+
+    <!--
+        auto_generated goes false: what an administrator wrote is no longer the
+        generator's to delete. Left true, adding any holiday put a collection
+        moved for a storm back on its old day. rule_id and scheduled_date stay,
+        so the generator knows this occurrence is taken care of.
+    -->
     <update id="update">
         update collection_event
         set collection_date = #{collectionDate},
@@ -102,7 +118,8 @@
             note_fr = #{noteFr},
             note_en = #{noteEn},
             note_zh = #{noteZh},
-            source_url = #{sourceUrl}
+            source_url = #{sourceUrl},
+            auto_generated = false
         where id = #{id}
     </update>
 

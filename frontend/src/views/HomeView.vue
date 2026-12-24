@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { useI18n } from "../useI18n";
 import { usePreferenceStore } from "../stores/preferences";
@@ -8,8 +8,12 @@ import { useMunicipalityStore } from "../stores/municipality";
 import { api } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 import {
+  dismissedNotices,
+  fetchActiveNotices,
   fetchNotifications,
   markNotificationRead,
+  saveDismissedNotices,
+  type ActiveNotice,
   type ResidentNotification
 } from "../api/notifications";
 import type { MessageKey } from "../i18n/messages";
@@ -36,45 +40,71 @@ const municipalities = useMunicipalityStore();
 const auth = useAuthStore();
 
 const notifications = ref<ResidentNotification[]>([]);
+const activeNotices = ref<ActiveNotice[]>([]);
+const dismissed = ref<number[]>(dismissedNotices());
+
+let noticesRequest = 0;
 
 /**
- * Notices an administrator published, delivered here by the Kafka consumer.
- * Only for signed-in residents, because a notification with nobody to notify
- * is not a notification.
+ * The town's notices: the public list for everybody, plus the inbox of a
+ * signed-in resident, which remembers what was read on another device.
+ *
+ * <p>Only the inbox used to be shown, so a resident without an account, or
+ * whose account is newer than the notice, never saw one.
  */
-async function loadNotifications() {
-  if (!auth.token) {
-    notifications.value = [];
-    return;
-  }
-  try {
-    notifications.value = await fetchNotifications();
-  } catch {
-    // The inbox is an addition to this page, not its purpose. A failure here
-    // must not stop a resident seeing their next collection.
-    notifications.value = [];
-  }
+async function loadNotices() {
+  const request = ++noticesRequest;
+  // Emptied first: these are the town just left's.
+  activeNotices.value = [];
+  notifications.value = [];
+  // Notices are an addition to this page, not its purpose. A failure here
+  // must not stop a resident seeing their next collection.
+  const [active, inbox] = await Promise.all([
+    fetchActiveNotices().catch(() => []),
+    auth.token ? fetchNotifications().catch(() => []) : Promise.resolve([])
+  ]);
+  if (request !== noticesRequest) return;
+  activeNotices.value = active;
+  notifications.value = inbox;
 }
 
-async function dismiss(notification: ResidentNotification) {
+type NoticeCard = { key: string; notice: ActiveNotice | ResidentNotification; dismiss: () => void };
+
+const noticeCards = computed<NoticeCard[]>(() => {
+  const inbox = notifications.value
+    .filter((n) => n.readAt === null)
+    .map((n) => ({ key: `inbox-${n.id}`, notice: n, dismiss: () => void dismissNotification(n) }));
+  // Turned off in the settings: whoever does not want notices gets none here either.
+  if (!preferences.remindersEnabled) return inbox;
+  // One in the inbox is shown from there, or not at all once read.
+  const inInbox = new Set(notifications.value.map((n) => n.noticeId));
+  const others = activeNotices.value
+    .filter((n) => !inInbox.has(n.id) && !dismissed.value.includes(n.id))
+    .map((n) => ({ key: `notice-${n.id}`, notice: n, dismiss: () => dismissHere(n.id) }));
+  return [...inbox, ...others];
+});
+
+async function dismissNotification(notification: ResidentNotification) {
   try {
     await markNotificationRead(notification.id);
-    notifications.value = notifications.value.filter((n) => n.id !== notification.id);
   } catch {
-    // Already read elsewhere, most likely. Drop it from the list either way.
-    notifications.value = notifications.value.filter((n) => n.id !== notification.id);
+    // Already read elsewhere, most likely. Close it here either way.
   }
+  notifications.value = notifications.value.map((n) =>
+    n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n
+  );
 }
 
-const unreadNotifications = computed(() =>
-  notifications.value.filter((n) => n.readAt === null)
-);
+function dismissHere(id: number) {
+  dismissed.value = [...dismissed.value, id];
+  saveDismissedNotices(dismissed.value);
+}
 
-function notificationTitle(n: ResidentNotification) {
+function noticeTitle(n: NoticeCard["notice"]) {
   return language.value === "en" ? n.titleEn : language.value === "zh" ? n.titleZh : n.titleFr;
 }
 
-function notificationBody(n: ResidentNotification) {
+function noticeBody(n: NoticeCard["notice"]) {
   return language.value === "en" ? n.bodyEn : language.value === "zh" ? n.bodyZh : n.bodyFr;
 }
 
@@ -89,8 +119,26 @@ function toDateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-const todayKey = toDateKey(new Date());
-const tomorrowKey = toDateKey(new Date(Date.now() + 24 * 60 * 60 * 1000));
+const todayKey = ref(toDateKey(new Date()));
+const tomorrowKey = computed(() => {
+  const date = new Date(`${todayKey.value}T00:00:00`);
+  date.setDate(date.getDate() + 1);
+  return toDateKey(date);
+});
+
+/**
+ * A page left open overnight still said "tomorrow" on the morning of the
+ * collection. Checked every minute, and at once when the tab is looked at
+ * again, because a sleeping phone runs no timers.
+ */
+function followTheDay() {
+  const now = toDateKey(new Date());
+  if (now === todayKey.value) return;
+  todayKey.value = now;
+  void loadCollections();
+  void loadNotices();
+}
+let dayTimer: ReturnType<typeof setInterval> | undefined;
 
 let collectionsRequest = 0;
 
@@ -126,12 +174,20 @@ async function loadCollections() {
 
 onMounted(() => {
   loadCollections();
-  loadNotifications();
+  loadNotices();
+  dayTimer = setInterval(followTheDay, 60_000);
+  document.addEventListener("visibilitychange", followTheDay);
+});
+
+onBeforeUnmount(() => {
+  clearInterval(dayTimer);
+  document.removeEventListener("visibilitychange", followTheDay);
 });
 
 // A resident who signs in mid-visit should not have to reload to see their
 // notices.
-watch(() => auth.token, loadNotifications);
+// The town's own notices, so another town means another list.
+watch(() => [auth.token, preferences.municipality], loadNotices);
 // Switching city changes every date and every bin below, so the page reloads
 // rather than leaving the previous city's schedule on screen under a new name.
 // One watcher for both, because switching town changes the sector as well.
@@ -206,8 +262,8 @@ const upcomingEvents = computed(() =>
   events.value.filter((event) => event.collectionDate !== nextEvent.value?.collectionDate).slice(0, 4)
 );
 
-const isToday = computed(() => nextEvent.value?.collectionDate === todayKey);
-const isTomorrow = computed(() => nextEvent.value?.collectionDate === tomorrowKey);
+const isToday = computed(() => nextEvent.value?.collectionDate === todayKey.value);
+const isTomorrow = computed(() => nextEvent.value?.collectionDate === tomorrowKey.value);
 
 function binLabel(binColor: BinColor) {
   return t(`bin.${binColor}` as MessageKey);
@@ -242,18 +298,17 @@ function formatDateShort(dateKey: string) {
 <template>
   <section class="page">
     <!--
-      Notices an administrator published, fanned out to this resident's inbox
-      by the second Kafka consumer group. Above the schedule because a storm
-      delay changes what the schedule below means.
+      The town's current notices. Above the schedule because a storm delay
+      changes what the schedule below means.
     -->
-    <section v-if="unreadNotifications.length" class="notice-inbox">
+    <section v-if="noticeCards.length" class="notice-inbox">
       <h2>{{ t("notifications.title") }}</h2>
-      <article v-for="notification in unreadNotifications" :key="notification.id">
+      <article v-for="card in noticeCards" :key="card.key">
         <div>
-          <strong>{{ notificationTitle(notification) }}</strong>
-          <p>{{ notificationBody(notification) }}</p>
+          <strong>{{ noticeTitle(card.notice) }}</strong>
+          <p>{{ noticeBody(card.notice) }}</p>
         </div>
-        <button type="button" @click="dismiss(notification)">
+        <button type="button" @click="card.dismiss()">
           {{ t("notifications.markRead") }}
         </button>
       </article>

@@ -58,7 +58,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (response.status === 401) {
       auth.logout();
     }
-    const message = body?.message ?? `Request failed with status ${response.status}`;
+    // "Validation failed" alone does not say what to correct.
+    const fields = Object.entries(body?.fieldErrors ?? {}).map(([field, problem]) => `${field} ${problem}`);
+    const message =
+      (body?.message ?? `Request failed with status ${response.status}`) +
+      (fields.length ? `: ${fields.join(", ")}` : "");
     const retryAfter = Number(response.headers.get("Retry-After"));
     throw new ApiError(response.status, message, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null);
   }
