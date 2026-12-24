@@ -285,11 +285,9 @@ TLS, and where the frontend finds the API.
 
 ## Tests
 
-366 tests: 137 backend unit, 174 backend integration, 55 frontend.
+416 tests: 147 backend unit, 186 backend integration, 83 frontend.
 
-Counted on 2026-11-20. The unit and frontend counts are from a run, all passing; the
-integration count is from the source, with `AuditStoreIntegrationTest`'s three tests
-counted once per store they run against.
+Counted from a full run on 2026-12-24, all passing.
 
 Backend unit tests, no Docker needed:
 
@@ -301,11 +299,13 @@ Backend unit tests, no Docker needed:
 | `SortingItemListingTest` | 3 | the guide listing costs four queries, not four per entry |
 | `SortingSearchIndexTest` | 13 | the TF-IDF ranking that replaced MySQL full-text search: accents, plurals, phrases, Chinese character pairs |
 | `SortingGuideRetrieverTest` | 4 | relevance cutoff, parser selection, empty-query short circuit |
-| `QueryNormalizerTest` | 6 | stopword stripping, accent folding, per-language rules |
+| `QueryNormalizerTest` | 7 | stopword stripping, accent folding, per-language rules |
 | `CollectionServiceTest` | 3 | sector schedule and bin colour resolution |
 | `CollectionScheduleRuleTest` | 4 | which dates a pattern produces: start, end, and rules already over |
-| `CollectionCalendarTopUpTest` | 6 | rolling generation, the high-water mark, gaps, biweekly phase |
+| `CollectionCalendarTopUpTest` | 8 | rolling generation, the high-water mark, gaps, biweekly phase |
 | `HolidayShiftTest` | 15 | holiday shifts: chained holidays, year boundary, sector holidays, loops that must terminate |
+| `CollectionHolidayRebuildTest`, `CollectionHolidayRebuildStartTest` | 5 | what a saved, moved or deleted holiday regenerates, and from which day |
+| `LocalClockTest` | 1 | "today" is Quebec's day even on a server running on UTC |
 | `CrossMunicipalityIsolationTest` | 3 | one city's answer and cache never reach another city's resident |
 | `SpecialNoticeServiceTest` | 3 | notice visibility |
 | `AssistantServiceTest` | 4 | the refusal rule: no context means no model call |
@@ -316,7 +316,7 @@ Backend unit tests, no Docker needed:
 | `StepSummariserTest` | 4 | the confirmation line, including missing arguments |
 | `QueryEventPublisherTest` | 4 | the events gate, and both failure modes kept apart |
 | `PhotoProcessorTest` | 6 | EXIF GPS stripped, including when no resize is needed; WebP decodes |
-| `PhotoSortingServiceTest` | 7 | the model names, the guide decides; refusal when the guide has no entry |
+| `PhotoSortingServiceTest` | 8 | the model names, the guide decides; refusal when the guide has no entry |
 | `PushSenderTest` | 7 | "device gone" versus "try later" for each answer a push service gives |
 | `PushNotifierTest` | 7 | fan-out per device language; no push failure reaches the notice consumer |
 | `VapidAuthenticationTest` | 6 | ES256 VAPID tokens, checked against one the `web-push` library signed |
@@ -328,18 +328,18 @@ running in-process:
 
 | Suite | Tests | What it covers |
 |---|---|---|
-| `AuthenticationFlowIntegrationTest` | 8 | full context, real PostgreSQL, real filter chain |
+| `AuthenticationFlowIntegrationTest` | 12 | full context, real PostgreSQL, real filter chain |
 | `CorsIntegrationTest` | 4 | the origin list is enforced, trimmed, and exposes the one header the browser reads |
 | `RedisCacheIntegrationTest` | 5 | real Redis: cache hits, key scoping, JSON round-trip, eviction |
 | `AssistantIntegrationTest` | 14 | real database and ranking: grounded answers in FR/EN/ZH, refusals, real-Redis quota |
-| `ResidentQuestionsIntegrationTest` | 1 | questions typed the way residents type them, asked of every town's guide |
+| `ResidentQuestionsIntegrationTest` | 2 | questions typed the way residents type them, asked of every town's guide |
 | `AdminAgentIntegrationTest` | 14 | real writes, single-use plans, plan ownership, validation, RBAC |
 | `AdminSortingConsoleIntegrationTest` | 2 | guide cards saved with the admin console's exact payload |
 | `SortingGuideIntegrationTest` | 6 | one source of truth: examples, ordering, seasonal wording, the merged duplicate |
 | `SortingItemTransactionIntegrationTest` | 2 | a half-written sorting entry rolls back; a whole one commits |
 | `CollectionCalendarIntegrationTest` | 8 | the calendar a year out, repeat runs, and a cancellation that stays cancelled |
 | `CollectionPagingIntegrationTest` | 5 | pages partition the schedule, the total is the total, the size is capped |
-| `CollectionHolidayAdminIntegrationTest` | 9 | a saved holiday moves collections already generated; validation and admin-only access |
+| `CollectionHolidayAdminIntegrationTest` | 10 | a saved holiday moves collections already generated; validation and admin-only access |
 | `SainteThereseCalendarIntegrationTest` | 8 | Sainte-Thérèse's dates against its printed calendar, zone by zone |
 | `SainteThereseGuideIntegrationTest` | 12 | Sainte-Thérèse's answers against its bylaw (Règlement 1373 N.S.) |
 | `BoisbriandCalendarIntegrationTest` | 6 | Boisbriand's dates against its 2026 calendar, and notes that say where each came from |
@@ -354,9 +354,10 @@ running in-process:
 | `PushSubscriptionIntegrationTest` | 7 | device registration: sign-in required, HTTPS and valid keys only, own devices only |
 | `PhotoPipelineIntegrationTest` | 10 | real S3: presign, upload, Lambda, prefix isolation, path validation, and the async gap between upload and answer |
 | `PhotoSwitchIntegrationTest` | 2 | photo identification off by default, refused plainly rather than failing in AWS |
-| `ResidentQueryInsightsIntegrationTest` | 5 | question → Kafka → MongoDB → gap report, and no resident identified |
+| `ResidentQueryInsightsIntegrationTest` | 6 | question → Kafka → MongoDB → gap report, and no resident identified |
 | `AuditStoreIntegrationTest` | 6 | one audit contract, run against MongoDB and PostgreSQL JSON |
 | `SmallFixesIntegrationTest` | 3 | French accents in the guides, an unpadded pizza-box answer, the admin list starting today |
+| `ReviewFixesIntegrationTest` | 5 | the inbox shows current notices only, a hand-moved collection survives a holiday, clashes are explained, 2027 dates say they are projected |
 
 Frontend, with Vitest in happy-dom — no browser, no backend, runs in about three seconds:
 
@@ -365,9 +366,13 @@ Frontend, with Vitest in happy-dom — no browser, no backend, runs in about thr
 | `client.spec.ts` | 6 | bearer token, 401 logs out, Retry-After parsing, 204 |
 | `photo.spec.ts` | 5 | retries while preparing, never retries a missing API key, gives up |
 | `push.spec.ts` | 6 | key decoding, no PushManager, subscribe and unsubscribe, a refusal registers nothing |
-| `preferences.spec.ts` | 4 | defaults, persistence, and unreadable storage not taking the app down |
-| `municipality.spec.ts` | 4 | a sector the chosen city really has, the wildcard only as a last resort, a vanished city |
+| `preferences.spec.ts` | 8 | defaults, persistence, and unreadable storage not taking the app down |
+| `municipality.spec.ts` | 5 | a sector the chosen city really has, the wildcard only as a last resort, a vanished city |
+| `account.spec.ts` | 12 | the town and sector saved to the account: guesses stay guesses, slow or failed saves lose nothing |
 | `HomeBinHours.spec.ts` | 4 | each town's own curbside hours, and none for a town that prints none |
+| `HomeNotices.spec.ts` | 4 | notices with and without an account, read and dismissed ones, and a page left open overnight |
+| `TownSwitch.spec.ts` | 6 | a late answer for the town just left is dropped, on every page |
+| `text.spec.ts` | 1 | search text compared without case or accents |
 | `SettingsStreetLookup.spec.ts` | 4 | street lookup only where sectors go by street; newest answer wins; empty results explained |
 | `SortingPhotoAndAnswer.spec.ts` | 3 | the photo button only where photos can be identified; each source its own link |
 | `SortingBinColour.spec.ts` | 2 | a grey garbage bin is called grey, a black one black |

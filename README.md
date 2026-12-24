@@ -5,8 +5,8 @@ tonight and where any item belongs.
 
 It is built for four municipalities: Blainville, Sainte-Thérèse, Boisbriand and
 Rosemère. **All four are loaded, calendar and sorting guide, each read from that city's own
-published calendar and rules.** Boisbriand's dates beyond what its 2026 calendar prints carry the
-same rhythm forward until the city publishes 2027, and say so. A city added later without data
+published calendar and rules.** Dates beyond what a city's 2026 calendar prints carry the
+same rhythm forward until that city publishes 2027, and say so. A city added later without data
 appears in the city switcher and says so when you pick it, rather than showing an empty week as if
 there were no collection. Each city's schedule and sorting rules have to be read from that city's
 own published calendar before they go in, because inheriting one city's rules into another
@@ -110,7 +110,7 @@ means garbage sitting at home for another week or two.
 - **Keeps working when something breaks.** If a service behind the site goes down, pages
   still load instead of freezing.
 - **Handles busy moments.** 200 residents using the site at once, every request succeeded.
-- **Thoroughly tested.** More than 350 automated tests, many of them against the same kind of setup
+- **Thoroughly tested.** More than 400 automated tests, many of them against the same kind of setup
   the site runs on in real life.
 
 ## About this project
