@@ -24,7 +24,7 @@ about a minute to wake the container and the database.
 ```mermaid
 flowchart LR
     V["Vue 3 console<br/>FR / EN / ZH"] -->|"Bearer JWT"| F["JwtAuthenticationFilter"]
-    F --> A["Spring Boot<br/>14 controllers"]
+    F --> A["Spring Boot<br/>18 controllers"]
     A -->|"cache-aside + rate limit"| R[("Redis")]
     A -->|"retrieval only"| AI["Sorting assistant<br/>RAG, FR/EN/ZH"]
     A -->|"reads run, writes wait"| AG["Admin agent<br/>plan, then approve"]
@@ -68,7 +68,7 @@ login issue a signed token; a custom `JwtAuthenticationFilter` validates every
 request through `AppUserDetailsService` before it reaches a controller.
 Passwords are BCrypt-hashed. The admin account is seeded from environment
 variables, so no one can promote themselves by posting the right JSON.
-[`security/`](backend/src/main/java/com/bienvenueblainville/security)
+[`security/`](backend/src/main/java/com/tririvenord/security)
 
 **401 and 403 mean different things here.** An unauthenticated request gets
 401 from `HttpStatusEntryPoint`; an authenticated request without the ADMIN
@@ -85,7 +85,7 @@ Lettuce is configured to reject commands while disconnected — without that,
 a dead Redis still returned correct data but took 4 seconds per request.
 Measured (on MySQL, before the move): 603 `SELECT`s become 1, and killing `redis-server` mid-run
 costs 0.01s instead of 4.0s.
-[`config/CacheConfig.java`](backend/src/main/java/com/bienvenueblainville/config/CacheConfig.java),
+[`config/CacheConfig.java`](backend/src/main/java/com/tririvenord/config/CacheConfig.java),
 [measurements](docs/verification/redis-cache-results.md)
 
 **The sorting assistant answers only from the guide, and calls no model when
@@ -107,7 +107,7 @@ set that was also used while tuning the stopword list — a development result,
 not a held-out estimate. Claude's live API path has never been exercised
 against the real API. Claude is optional either way: the default composer
 needs no key and costs nothing.
-[`assistant/`](backend/src/main/java/com/bienvenueblainville/assistant),
+[`assistant/`](backend/src/main/java/com/tririvenord/assistant),
 [measurements](docs/verification/assistant-results.md)
 
 **The admin agent proposes; a person approves.** An administrator types
@@ -119,7 +119,7 @@ executes every tool the model calls and cannot express "read the real
 schedule, but don't touch it". The line an administrator reads is generated
 from the arguments that will actually run, not asked of the model, so it
 cannot misrepresent them.
-[`agent/`](backend/src/main/java/com/bienvenueblainville/agent),
+[`agent/`](backend/src/main/java/com/tririvenord/agent),
 [what was verified](docs/verification/agent-results.md)
 
 **A photo of the thing, when you don't know what it's called.** The resident
@@ -141,7 +141,7 @@ every EXIF segment including the GPS coordinates of whatever curb the resident
 was standing on. Only that stripped copy has a route; the original is
 unreachable and expires in 7 days. Proven against a real JPEG with a real EXIF
 GPS block, not asserted.
-[`photo/`](backend/src/main/java/com/bienvenueblainville/photo),
+[`photo/`](backend/src/main/java/com/tririvenord/photo),
 [`infra/template.yaml`](infra/template.yaml),
 [what ran and what didn't](docs/verification/photo-pipeline-results.md)
 
@@ -155,7 +155,7 @@ document store** — shape varies by source, the reads are aggregations rather
 than lookups, and a TTL index expires questions at 180 days with no scheduled
 job. No resident is identified; the question and what the guide did with it is
 the whole record.
-[`insights/`](backend/src/main/java/com/bienvenueblainville/insights),
+[`insights/`](backend/src/main/java/com/tririvenord/insights),
 [what it found](docs/verification/insights-and-inbox-results.md)
 
 **Two event streams, opposite guarantees, on purpose.** A notice event must
@@ -175,7 +175,7 @@ event row is inserted in the *same database transaction* as the notice, and a
 relay moves committed rows to Kafka afterwards. That makes delivery
 at-least-once, so both consumers are idempotent on the event id — a single
 upsert, not a read-then-write that two replays could race.
-[`events/`](backend/src/main/java/com/bienvenueblainville/events),
+[`events/`](backend/src/main/java/com/tririvenord/events),
 [what was verified](docs/verification/events-and-audit-results.md)
 
 **The audit trail is implemented twice, and the SQL store wins.** `AuditStore` has a
@@ -283,9 +283,15 @@ real free tier in 2026, and the three settings that bite: the port, Redis over
 TLS, and where the frontend finds the API.
 [`docs/deployment.md`](docs/deployment.md)
 
+## Public API
+
+`/api/v1` serves the calendars, guides and notices to other programs: no key, a
+per-address limit, any origin, and its own response shapes so the site can
+change without breaking callers. [`docs/api.md`](docs/api.md)
+
 ## Tests
 
-416 tests: 147 backend unit, 186 backend integration, 83 frontend.
+428 tests: 152 backend unit, 193 backend integration, 83 frontend.
 
 Counted from a full run on 2026-12-24, all passing.
 
@@ -293,6 +299,8 @@ Backend unit tests, no Docker needed:
 
 | Suite | Tests | What it covers |
 |---|---|---|
+| `PublicApiRateLimiterTest` | 3 | the public API's per-minute limit, per address |
+| `ClientAddressTest` | 2 | which address a quota counts, and that untrusted headers are ignored |
 | `AuthServiceTest` | 3 | registration, login, password hashing |
 | `JwtServiceTest` | 3 | token issue, parse, rejection |
 | `SortingItemServiceTest` | 5 | multilingual search and keyword matching |
@@ -357,6 +365,7 @@ running in-process:
 | `ResidentQueryInsightsIntegrationTest` | 6 | question → Kafka → MongoDB → gap report, and no resident identified |
 | `AuditStoreIntegrationTest` | 6 | one audit contract, run against MongoDB and PostgreSQL JSON |
 | `SmallFixesIntegrationTest` | 3 | French accents in the guides, an unpadded pizza-box answer, the admin list starting today |
+| `PublicApiIntegrationTest` | 7 | `/api/v1` as an outside caller meets it: no key, limits, errors, any origin, its documentation |
 | `ReviewFixesIntegrationTest` | 5 | the inbox shows current notices only, a hand-moved collection survives a holiday, clashes are explained, 2027 dates say they are projected |
 
 Frontend, with Vitest in happy-dom — no browser, no backend, runs in about three seconds:
@@ -420,8 +429,8 @@ so it serves anyway. The quota itself is enforced in both modes whenever Redis
 answers.
 
 Two things that a per-IP quota is not: a global spending limit (many addresses,
-many hours) and proxy-aware (it keys on `getRemoteAddr()`, so a reverse proxy
-needs a trusted-proxy boundary configured before deployment). Set spending
+many hours) and proxy-aware by default (it keys on `getRemoteAddr()` until
+`CLIENT_IP_HEADER` names the header your proxy overwrites). Set spending
 controls at the provider before exposing a paid composer publicly.
 
 The sorting guide has one source. It used to have two — the resident cards

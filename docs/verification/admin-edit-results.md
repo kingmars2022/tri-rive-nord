@@ -92,9 +92,7 @@ node docs/verification/screenshot_admin_schedule_edit.mjs
 Both scripts read `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the environment and
 put back whatever they changed.
 
-## What is still missing
+## What was missing, then fixed
 
-The schedule table lists every collection with no paging or date filter. That
-was fine when the calendar was a short hand-written seed; now that it extends
-itself to a rolling horizon it is around sixty rows. Usable, but it is the
-next thing that panel needs.
+At the time, the schedule table listed every collection with no paging. It
+now loads 25 at a time, upcoming collections first.

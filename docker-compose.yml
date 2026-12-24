@@ -104,6 +104,8 @@ services:
       # in .env (git-ignored) to have Claude do the wording.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ASSISTANT_RATE_LIMIT: ${ASSISTANT_RATE_LIMIT:-30}
+      PUBLIC_API_RATE_LIMIT: ${PUBLIC_API_RATE_LIMIT:-60}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       MONGODB_URI: mongodb://mongo:27017/bienvenue_blainville
       EVENTS_ENABLED: ${EVENTS_ENABLED:-true}

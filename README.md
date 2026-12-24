@@ -55,11 +55,13 @@ means garbage sitting at home for another week or two.
    does a dirty pizza box go?" The answer shows which part of
    your city's guide it came from, so you can check it.
 4. **Take a photo.** If you don't know what to call something, photograph it. The site works
-   out what it is, then looks it up in your city's guide.
+   out what it is, then looks it up in your city's guide. (Turned off on the live demo, because
+   it needs a paid AWS account.)
 5. **Get notices.** Holiday delays and special pickups show up on your home page.
 6. **Be reminded on your phone.** You can turn on browser notifications for the same
    notices. It is off unless you ask for it, and the notices stay on your home page either
-   way, so a blocked notification costs you a buzz rather than the notice.
+   way, so a blocked notification costs you a buzz rather than the notice. (It also needs keys
+   set up on the server, and has not yet been tried on a real phone.)
 
 <p>
 <img src="docs/verification/screenshots/10-assistant-fr.png" width="290" alt="Assistant answering a question about a dirty pizza box" />
@@ -84,6 +86,12 @@ means garbage sitting at home for another week or two.
 <img src="docs/verification/screenshots/13-agent-plan.png" width="290" alt="AI assistant proposing a schedule change, waiting for approval" />
 <img src="docs/verification/screenshots/14-agent-applied.png" width="290" alt="The change applied after a staff member approved it" />
 </p>
+
+### As a developer
+
+The same calendars and guides are open as a free JSON API, with no key: see
+[docs/api.md](docs/api.md), or try it in the browser at
+[`/docs`](https://blainville-waste-sorting.onrender.com/docs).
 
 ## Why it works this way
 

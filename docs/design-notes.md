@@ -1,14 +1,14 @@
 # Tri Rive-Nord
 
-A full-stack municipal waste sorting and collection reminder web application for residents of Blainville, Quebec.
+A full-stack municipal waste sorting and collection reminder web application for residents of four Rive-Nord municipalities in Quebec: Blainville, Sainte-Thérèse, Boisbriand and Rosemère.
 
-`Tri Rive-Nord` helps residents understand which bin to place outside, when collection happens, how common materials should be sorted, and where special items should be dropped off. The application is built with Vue 3, Spring Boot, MyBatis, MySQL, Flyway, Spring Security, and Docker Compose.
+`Tri Rive-Nord` helps residents understand which bin to place outside, when collection happens, how common materials should be sorted, and where special items should be dropped off. The application is built with Vue 3, Spring Boot, MyBatis, PostgreSQL, Flyway, Spring Security, and Docker Compose.
 
 The first release is intentionally designed as a web application. Native iOS and Android apps are outside the initial scope.
 
 ## Overview
 
-This project turns Blainville's municipal waste collection and sorting information into a resident-friendly web tool. Instead of reading multiple city pages, PDF calendars, and service descriptions, users can open one application and quickly answer practical household questions:
+This project turns each city's municipal waste collection and sorting information into a resident-friendly web tool. Instead of reading multiple city pages, PDF calendars, and service descriptions, users can open one application and quickly answer practical household questions:
 
 - Which bin should I put outside tonight?
 - Is tomorrow a brown, blue, or black bin collection day?
@@ -17,7 +17,7 @@ This project turns Blainville's municipal waste collection and sorting informati
 - Where is the ecocentre?
 - Is there a special notice or seasonal service I should know about?
 
-The product is French-first because Blainville's municipal context is French. English and Chinese are included as secondary language options to support multilingual residents and newcomers.
+The product is French-first because the municipal context is French. English and Chinese are included as secondary language options to support multilingual residents and newcomers.
 
 ## Motivation
 
@@ -35,7 +35,7 @@ The application focuses on three user needs:
 
 The application is designed for:
 
-- New residents who recently moved to Blainville.
+- New residents who recently moved to the Rive-Nord.
 - Local households that need quick collection reminders.
 - Residents who are unfamiliar with municipal sorting rules.
 - Multilingual users who prefer English or Chinese guidance in addition to French.
@@ -1002,7 +1002,7 @@ Completed:
 - Docker Compose setup for PostgreSQL, Redis, and backend.
 - Backend Dockerfile.
 - Environment-variable-based configuration (database, JWT secret, seeded admin credentials).
-- 392 tests: 143 that need nothing but the JVM, 180 that run against real infrastructure, and 69 in the browser runtime. `mvn test` runs the first 143; `mvn test -Pintegration-test` runs 323, which is those 143 plus the 180, not 323 more.
+- 428 tests: 152 that need nothing but the JVM, 193 that run against real infrastructure, and 83 in the browser runtime. `mvn test` runs the first 152; `mvn test -Pintegration-test` runs 345, which is those 152 plus the 193, not 323 more.
 - Successful backend Maven build.
 - Successful frontend Vite production build (including `vue-tsc` type-checking).
 - `docker compose --env-file .env.example config` validates the Compose file.
@@ -1098,7 +1098,7 @@ Production requirements:
 
 ## Official Sources
 
-Initial seed data and rules are based on Blainville municipal resources:
+The initial seed data and rules came from Blainville's municipal resources, listed here. The sources for Sainte-Thérèse, Boisbriand and Rosemère are recorded in [`loading-a-city.md`](loading-a-city.md):
 
 - https://blainville.ca/services/environnement-et-voirie/collectes-et-matieres-residuelles
 - https://blainville.ca/services/environnement-et-voirie/matieres-organiques
@@ -1113,37 +1113,30 @@ This project is not an official municipal website.
 
 Current limitations:
 
-- The sorting data comes from the city's printed 2026 calendar (`V17` imports the bac brun / bac bleu / bac noir / encombrants panels on page 2, taking the guide from 14 entries to 35). That document is a summary: the city's own online tool at blainville.ca/tri covers more materials than a two-page calendar can, and importing it is not something this repository has done. The data is served from the `sorting_item` tables to residents, the assistant, the photo lookup and the admin console alike - the static frontend copy was removed in `V10`/`V11`.
-- The collection patterns and the one holiday shift come from the city's official 2026 calendar, which is the only year that document covers. The patterns recur, so the calendar keeps generating past 2026 - but whether Blainville moves a weekday, or shifts a statutory holiday that lands on a collection day, in a year this repository has never seen is not something it can know. `V14`'s guesses about 2027 were deleted by `V15` precisely because the 2026 document contradicted one of them: Canada Day falls on a Wednesday in 2026 and is collected normally.
+- Blainville's sorting data comes from the city's printed 2026 calendar (`V17` imports the bac brun / bac bleu / bac noir / encombrants panels on page 2, taking the guide from 14 entries to 35). That document is a summary: the city's own online tool at blainville.ca/tri covers more materials than a two-page calendar can, and importing it is not something this repository has done. The data is served from the `sorting_item` tables to residents, the assistant, the photo lookup and the admin console alike - the static frontend copy was removed in `V10`/`V11`.
+- Blainville's collection patterns and its one holiday shift come from the city's official 2026 calendar, which is the only year that document covers. The patterns recur, so the calendar keeps generating past 2026 - but whether Blainville moves a weekday, or shifts a statutory holiday that lands on a collection day, in a year this repository has never seen is not something it can know. `V14`'s guesses about 2027 were deleted by `V15` precisely because the 2026 document contradicted one of them: Canada Day falls on a Wednesday in 2026 and is collected normally.
 - Three things are implemented but have never run against the real service: live Anthropic API calls, the Lambda on AWS, and the API Gateway deployment. Everything about them was verified against local equivalents (a real S3 API, a real Kafka broker, a real MongoDB wire protocol), and that difference is recorded in `verification/photo-pipeline-results.md` rather than glossed over. The deployment jar itself is now loaded and run from a bare classpath, which is the part of "never run on AWS" that could be checked here - it caught a missing HTTP client dependency that would have failed at cold start.
-- Browser push is implemented (`V18`, `com.bienvenueblainville.push`) and off by default, because it needs a VAPID key pair an operator generates. It is a *second* delivery: `resident_notification` is written first and stays the system of record, so a revoked permission or an unreachable push service costs a resident a buzz rather than a notice, and nothing in the push path can fail the Kafka consumer that triggers it.
+- Browser push is implemented (`V18`, `com.tririvenord.push`) and off by default, because it needs a VAPID key pair an operator generates. It is a *second* delivery: `resident_notification` is written first and stays the system of record, so a revoked permission or an unreachable push service costs a resident a buzz rather than a notice, and nothing in the push path can fail the Kafka consumer that triggers it.
 
   The encryption is RFC 8291 over RFC 8188's aes128gcm, written against the JDK rather than a library - and the reason that is defensible is that it is checked against somebody else's implementation rather than against itself. `WebPushCryptoTest` encrypts a fixed input and compares it byte for byte with output captured from `http_ece`, the JavaScript implementation the `web-push` library uses; `VapidAuthenticationTest` verifies a token that library signed, and a Java-signed token was verified by it in return. Two defects came out of that: the JDK's `KeyFactory` accepts a public key that is not a point on P-256, which is an invalid-curve attack an API caller can choose, so the point is now validated explicitly; and jjwt serialises a single `aud` as a one-element array where every reference implementation emits a string.
 
   **What has never happened is a notification appearing on a real device.** That needs a browser and a live push service, neither of which exists where this was built. Everything up to the HTTP POST is tested, and the bytes that POST would carry are known to match what a browser's own decryption expects - but the last hop is unverified and is recorded as such rather than implied.
-- The deployment is a free-tier one, with the trade-offs that implies: the container sleeps after 15 minutes of inactivity, so the first request after a quiet spell pays a cold start, and Redis, Kafka, MongoDB and the photo pipeline are all switched off there (`CACHE_TYPE=none`, `EVENTS_ENABLED=false`, `AUDIT_STORE=mysql` (read as the SQL store), `ASSISTANT_PROVIDER=template`). What is deployed exercises the MySQL path, the sorting guide, the schedule, the notices, the admin console and the retrieval assistant's template provider - not the event pipeline, which remains verified locally against real brokers.
-- All municipal rules should be verified against official Blainville sources before public use.
+- The deployment is a free-tier one, with the trade-offs that implies: the container sleeps after 15 minutes of inactivity, so the first request after a quiet spell pays a cold start, and Redis, Kafka, MongoDB and the photo pipeline are all switched off there (`CACHE_TYPE=none`, `EVENTS_ENABLED=false`, `AUDIT_STORE=sql`, `ASSISTANT_PROVIDER=template`). What is deployed exercises the PostgreSQL path, the sorting guide, the schedule, the notices, the admin console and the retrieval assistant's template provider - not the event pipeline, which remains verified locally against real brokers.
+- All municipal rules should be verified against each city's official sources before public use.
 
 ## Roadmap
 
-Short-term:
+Needed when it happens:
 
+- Import each city's 2027 calendar when it is published, and check that the 2026 patterns still hold. Until then 2027 dates carry the 2026 rhythm forward and say so. The closed days themselves no longer need a migration: an administrator enters them in the console.
 
-Medium-term:
+Possible improvements:
 
-- Complete the Blainville sorting guide dataset.
-- Import full yearly collection calendars.
-- Import the 2027 calendar when the city publishes it, and check the 2026 patterns still hold. The closed days themselves no longer need a migration: an administrator enters them in the console.
-- Add holiday and service-delay notices.
+- Extend Blainville's guide beyond the printed calendar, from the city's online tool at blainville.ca/tri.
 - Improve admin validation for missing translations.
 - Add PWA support for installation on mobile devices.
-
-Long-term:
-
-- Add browser notification support where practical.
-- Add optional postal-code or address-based sector detection.
-- Add production frontend containerization.
-- Deploy the full application.
+- Detect the sector from an address in more cities. Boisbriand has a street directory; the others ask the resident to choose.
+- Run what has only been verified against local equivalents: live Claude calls, the photo pipeline on AWS, and a browser push on a real device.
 
 ## Engineering Highlights
 
@@ -1160,10 +1153,10 @@ Long-term:
 - A transactional outbox so a publish is never half-done, with idempotent consumers on the other side.
 - A recurring calendar that extends itself without ever undoing an administrator's cancellation.
 - Photo uploads that never pass through the application, with EXIF stripped before anything is served.
-- 254 tests, of which 101 run against real infrastructure rather than mocks - which is how most of the bugs in the history of this repository were found, including both defects the multi-city change introduced: a registration that could not succeed because the default preference row named no city, and a default sector of `all`, which matches only city-wide collections and would have hidden half of what a resident needs.
+- 428 tests, of which 193 run against real infrastructure rather than mocks - which is how most of the bugs in the history of this repository were found, including both defects the multi-city change introduced: a registration that could not succeed because the default preference row named no city, and a default sector of `all`, which matches only city-wide collections and would have hidden half of what a resident needs.
 
 ## Project Positioning
 
-`Tri Rive-Nord` is a resident-facing helper tool. It is designed to make official municipal information easier to search and understand, but it does not replace Blainville's official website.
+`Tri Rive-Nord` is a resident-facing helper tool. It is designed to make official municipal information easier to search and understand, but it does not replace any city's official website.
 
-Before public deployment, all collection dates, sorting rules, locations, and service instructions should be reviewed against official municipal sources and maintained through the admin workflow.
+Before anyone relies on it as an official service, all collection dates, sorting rules, locations, and service instructions should be reviewed against official municipal sources and maintained through the admin workflow.

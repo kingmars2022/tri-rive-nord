@@ -301,7 +301,11 @@ CACHE_TYPE=none                    # no Redis
 EVENTS_ENABLED=false               # no Kafka
 AUDIT_STORE=sql                    # no MongoDB (an existing `mysql` works too)
 ASSISTANT_PROVIDER=template        # no API key, no cost
+CLIENT_IP_HEADER=CF-Connecting-IP  # Render sits behind Cloudflare
 ```
+
+Without `CLIENT_IP_HEADER`, every caller of the public API (`docs/api.md`)
+appears to come from Render's proxy and they all share one per-minute limit.
 
 Photo identification is off unless `PHOTO_ENABLED=true` (it needs S3 and the
 identifying Lambda), so this deployment shows no photo button rather than one
