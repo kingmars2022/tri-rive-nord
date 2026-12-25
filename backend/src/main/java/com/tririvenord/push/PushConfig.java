@@ -1,5 +1,6 @@
 package com.tririvenord.push;
 
+import com.tririvenord.municipality.MunicipalityService;
 import com.tririvenord.notice.SpecialNoticeMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -31,11 +32,12 @@ public class PushConfig {
             PushProperties properties,
             PushSubscriptionMapper subscriptions,
             SpecialNoticeMapper notices,
+            MunicipalityService municipalities,
             ObjectMapper objectMapper
     ) {
         if (!properties.enabled()) {
             log.info("Web push is off (app.push.enabled=false); notices still reach the resident inbox");
-            return new PushNotifier(subscriptions, notices, null, objectMapper, false);
+            return new PushNotifier(subscriptions, notices, municipalities, null, objectMapper, false);
         }
         if (isBlank(properties.publicKey()) || isBlank(properties.privateKey()) || isBlank(properties.subject())) {
             throw new IllegalStateException(
@@ -48,7 +50,7 @@ public class PushConfig {
                 properties.subject(),
                 Clock.systemUTC());
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        return new PushNotifier(subscriptions, notices, new PushSender(http, vapid), objectMapper, true);
+        return new PushNotifier(subscriptions, notices, municipalities, new PushSender(http, vapid), objectMapper, true);
     }
 
     private static boolean isBlank(String value) {

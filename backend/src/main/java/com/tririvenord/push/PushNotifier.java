@@ -1,5 +1,6 @@
 package com.tririvenord.push;
 
+import com.tririvenord.municipality.MunicipalityService;
 import com.tririvenord.notice.SpecialNotice;
 import com.tririvenord.notice.SpecialNoticeMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -24,6 +25,7 @@ public class PushNotifier {
 
     private final PushSubscriptionMapper subscriptions;
     private final SpecialNoticeMapper notices;
+    private final MunicipalityService municipalities;
     private final PushSender sender;
     private final ObjectMapper objectMapper;
     private final boolean enabled;
@@ -31,12 +33,14 @@ public class PushNotifier {
     public PushNotifier(
             PushSubscriptionMapper subscriptions,
             SpecialNoticeMapper notices,
+            MunicipalityService municipalities,
             PushSender sender,
             ObjectMapper objectMapper,
             boolean enabled
     ) {
         this.subscriptions = subscriptions;
         this.notices = notices;
+        this.municipalities = municipalities;
         this.sender = sender;
         this.objectMapper = objectMapper;
         this.enabled = enabled;
@@ -52,12 +56,13 @@ public class PushNotifier {
             if (notice == null || !notice.active()) {
                 return;
             }
+            String city = municipalities.requireById(notice.municipalityId()).name();
             // The notice's city only, matching the inbox fan-out.
             List<PushSubscription> targets = subscriptions.findForResidentsWithReminders(notice.municipalityId());
             int sent = 0;
             int dropped = 0;
             for (PushSubscription subscription : targets) {
-                PushSender.Result result = sender.send(subscription, payloadFor(notice, subscription.languageCode()));
+                PushSender.Result result = sender.send(subscription, payloadFor(notice, city, subscription.languageCode()));
                 if (result == PushSender.Result.SENT) {
                     sent++;
                 } else if (result == PushSender.Result.GONE) {
@@ -75,11 +80,23 @@ public class PushNotifier {
     }
 
     /**
+     * Names the city, because on a lock screen the title is all there is:
+     * "Collection moved" does not say whose. Not repeated when whoever wrote
+     * the notice already named it.
+     */
+    private static String withCity(String city, String title) {
+        if (title == null || title.isBlank()) {
+            return city;
+        }
+        return title.contains(city) ? title : city + " · " + title;
+    }
+
+    /**
      * What the service worker receives. Deliberately small: a push payload is
      * capped (4 KB in practice) and this one only has to be enough to show a
      * notification and open the right page.
      */
-    private String payloadFor(SpecialNotice notice, String language) {
+    private String payloadFor(SpecialNotice notice, String city, String language) {
         String title = switch (language) {
             case "en" -> notice.titleEn();
             case "zh" -> notice.titleZh();
@@ -92,7 +109,7 @@ public class PushNotifier {
         };
         try {
             return objectMapper.writeValueAsString(Map.of(
-                    "title", title == null ? "" : title,
+                    "title", withCity(city, title),
                     "body", body == null ? "" : body,
                     "noticeId", notice.id()));
         } catch (JsonProcessingException e) {

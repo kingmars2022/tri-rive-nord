@@ -18,7 +18,7 @@ self.addEventListener("push", (event) => {
     payload = {};
   }
 
-  const title = payload.title || "Blainville";
+  const title = payload.title || "Tri Rive-Nord";
   const options = {
     body: payload.body || "",
     // Collapses repeats of the same notice rather than stacking them, which is

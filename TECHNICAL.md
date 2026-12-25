@@ -291,7 +291,7 @@ change without breaking callers. [`docs/api.md`](docs/api.md)
 
 ## Tests
 
-428 tests: 152 backend unit, 193 backend integration, 83 frontend.
+429 tests: 153 backend unit, 193 backend integration, 83 frontend.
 
 Counted from a full run on 2026-12-24, all passing.
 
@@ -326,7 +326,7 @@ Backend unit tests, no Docker needed:
 | `PhotoProcessorTest` | 6 | EXIF GPS stripped, including when no resize is needed; WebP decodes |
 | `PhotoSortingServiceTest` | 8 | the model names, the guide decides; refusal when the guide has no entry |
 | `PushSenderTest` | 7 | "device gone" versus "try later" for each answer a push service gives |
-| `PushNotifierTest` | 7 | fan-out per device language; no push failure reaches the notice consumer |
+| `PushNotifierTest` | 8 | fan-out per device language; the title names the city; no push failure reaches the notice consumer |
 | `VapidAuthenticationTest` | 6 | ES256 VAPID tokens, checked against one the `web-push` library signed |
 | `WebPushCryptoTest` | 5 | payload encryption, byte for byte against the `http_ece` reference |
 | `LocalS3Test` | 1 | the test S3 server starts without dragging in the app's database |
