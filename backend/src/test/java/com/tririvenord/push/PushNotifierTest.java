@@ -1,5 +1,7 @@
 package com.tririvenord.push;
 
+import com.tririvenord.municipality.Municipality;
+import com.tririvenord.municipality.MunicipalityService;
 import com.tririvenord.notice.SpecialNotice;
 import com.tririvenord.notice.SpecialNoticeMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,6 +43,8 @@ class PushNotifierTest {
     @Mock
     private SpecialNoticeMapper notices;
     @Mock
+    private MunicipalityService municipalities;
+    @Mock
     private PushSender sender;
 
     private PushNotifier notifier;
@@ -48,7 +52,9 @@ class PushNotifierTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        notifier = new PushNotifier(subscriptions, notices, sender, new ObjectMapper(), true);
+        when(municipalities.requireById(1L)).thenReturn(new Municipality(
+                1L, "rosemere", "Rosemère", "QC", null, true, true, null, null, null));
+        notifier = new PushNotifier(subscriptions, notices, municipalities, sender, new ObjectMapper(), true);
     }
 
     private static PushSubscription subscription(long id, String language) {
@@ -66,9 +72,26 @@ class PushNotifierTest {
 
         ArgumentCaptor<String> payloads = ArgumentCaptor.forClass(String.class);
         verify(sender, org.mockito.Mockito.times(3)).send(any(), payloads.capture());
-        assertThat(payloads.getAllValues().get(0)).contains("Collecte deplacee");
-        assertThat(payloads.getAllValues().get(1)).contains("Collection moved");
-        assertThat(payloads.getAllValues().get(2)).contains("收集顺延");
+        assertThat(payloads.getAllValues().get(0)).contains("\"Rosemère · Collecte deplacee\"");
+        assertThat(payloads.getAllValues().get(1)).contains("\"Rosemère · Collection moved\"");
+        assertThat(payloads.getAllValues().get(2)).contains("\"Rosemère · 收集顺延\"");
+    }
+
+    @Test
+    void namesTheCityOnceAndEvenWithoutATitle() {
+        SpecialNotice notice = new SpecialNotice(12L, NOTICE.startsOn(), NOTICE.endsOn(),
+                "Rosemère : collecte deplacee", " ", null, "a", "b", "c", null, true, 1L);
+        when(notices.findById(12L)).thenReturn(Optional.of(notice));
+        when(subscriptions.findForResidentsWithReminders(1L))
+                .thenReturn(List.of(subscription(1, "fr"), subscription(2, "en")));
+        when(sender.send(any(), any())).thenReturn(PushSender.Result.SENT);
+
+        notifier.pushNotice(12L);
+
+        ArgumentCaptor<String> payloads = ArgumentCaptor.forClass(String.class);
+        verify(sender, org.mockito.Mockito.times(2)).send(any(), payloads.capture());
+        assertThat(payloads.getAllValues().get(0)).contains("\"Rosemère : collecte deplacee\"");
+        assertThat(payloads.getAllValues().get(1)).contains("\"title\":\"Rosemère\"");
     }
 
     @Test
@@ -116,7 +139,7 @@ class PushNotifierTest {
 
     @Test
     void doesNothingAtAllWhenPushIsOff() {
-        PushNotifier off = new PushNotifier(subscriptions, notices, sender, new ObjectMapper(), false);
+        PushNotifier off = new PushNotifier(subscriptions, notices, municipalities, sender, new ObjectMapper(), false);
 
         off.pushNotice(12L);
 
